@@ -17,7 +17,7 @@
 > **Plataforma:** Linux `x86_64`  
 > **Objetivo:** sincronização segura e intuitiva com o Google Drive
 
-**Meus arquivos. Sempre seguros.** Cliente desktop nativo para Linux focado em sincronização de pastas, backups locais, gerenciamento multimídia e automação local com privacidade direto no Google Drive.
+**Seus arquivos. Sempre seguros.** Cliente desktop nativo para Linux focado em sincronização de pastas, backups locais, gerenciamento multimídia e automação local com privacidade direto no Google Drive.
 
 ## Qualidade
 
