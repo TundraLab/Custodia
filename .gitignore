@@ -18,6 +18,7 @@ client_secret_*.json
 *secret*.json
 tokens/
 contas/
+banner
 conta.json
 pastas-sincronizadas.json
 settings.json
