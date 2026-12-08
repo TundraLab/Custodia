@@ -149,3 +149,133 @@
 
 ### Fixed
 - **Full Transfer Queue history:** removed the 200-item display cap.
+- **Sync animation stops when finished:** fixed indicator continuing to spin after all folders finish syncing.
+- **Offline update check:** check button exits immediately and reports when the computer is offline.
+
+## [2.8.0] - 2026-11-20
+
+### Changed
+- **New official name and visual identity (`Custódia by TundraLab`):** renamed to **Custódia** (*"Your files. Always safe."*), with a new logo, new system tray icon, new `Custodia` packages (`.rpm` and `.AppImage`), and automatic migration of saved accounts and settings.
+- **Improved About tab and update panel:** cards use full window width, **Download and update now** sits right above release notes, and the changelog panel scrolls independently without resizing the window.
+
+## [2.7.4] - 2026-11-20
+
+### Fixed
+- **Clean autostart without duplicate tray icons:** waits for the Linux top bar to load before registering the tray icon, preventing duplicate icons or early exits right after login.
+- **Automatic tray icon recovery:** automatically recreates the tray icon if the desktop panel restarts or temporarily fails.
+- **Duplicate menu shortcut cleanup:** `.rpm` installs no longer create a second redundant shortcut in the user folder.
+
+## [2.7.3] - 2026-11-19
+
+### Improved
+- **Clean shutdown on uninstall or update:** automatically closes running instances (including AppImage in the tray) when updating or removing via terminal.
+- **Graceful system signal handling:** cleanly shuts down tray, sync engine, and local API on system termination signals.
+- **Cleaner release notes in About:** formats headings and bullets clearly without raw markup symbols.
+
+## [2.7.2] - 2026-11-19
+
+### Added
+- **5-second update check animation:** displays an animated progress bar with clear steps and countdown while checking for updates.
+- **Monthly automatic check by default:** checks for new releases every 30 days by default, with Settings options for monthly, biweekly, weekly, or on startup.
+
+## [2.7.1] - 2026-11-19
+
+### Improved
+- **Release notes preview before updating:** new version notes appear directly in the **About** tab before starting the download.
+- **Version shown in tray tooltip:** hovering the system tray icon displays the installed version.
+- **Clean folder after terminal install/update:** temporary `.rpm` and `.AppImage` installers are cleaned up automatically after installation finishes.
+
+## [2.7.0] - 2026-11-18
+
+### Added
+- **Enforced single instance:** launching Custodia again brings the existing window (even when minimized to tray) to the foreground.
+- **Built-in in-app updater:** manual and automatic update checks, subtle top banner, system notification, download progress bar, integrity check, and assisted install for `.rpm` and `.AppImage`.
+- **Extra terminal installer options:** automatic latest-version detection and direct update command for existing installs.
+
+### Changed
+- Dynamic version display across the app without hardcoded strings.
+- Removed outdated `.deb` mentions from repository docs (before native `.deb` support arrived in 4.0.0).
+
+## [2.6.0] - 2026-11-18
+
+### Added
+- **Multi-selection in My Files:** select multiple files in List or Grid mode using checkboxes, `Ctrl + Click`, `Shift + Click`, or `Ctrl + A`, with batch actions (download, Trash, restore, permanent delete, and multi-file upload).
+- **Transfer animations and colors:** blue for uploads, green for downloads, and red for deletions in the sidebar and Transfer Queue, with a detail panel on click.
+- **Native notifications with quick action:** **Open folder** button in system sync notifications and automatic suppression when nothing changed.
+- **Broader Linux desktop support:** tuned for KDE Plasma 5 and 6 (dialogs, shortcuts, Dolphin, and Trash) alongside GNOME and COSMIC (Pop!_OS).
+- **Interactive terminal installer:** official wizard to install, update, or remove `.rpm` and `.AppImage` packages with integrity verification.
+- **Dedicated flow for additional accounts:** prompts for the new account's credentials file before opening browser authorization.
+- **Visual previews and setup guide:** added screenshots and illustrated OAuth setup guide to documentation.
+
+### Security
+- **Invalid path protection:** strict path validation across downloads, subfolder reads, and uploads to prevent access outside synced folders.
+- **Hardened local communication:** origin checks on local requests and automatic rejection of web-type credentials instead of desktop credentials.
+
+### Fixed
+- **Reliable restore from tray:** clicking the tray icon reliably restores the minimized window on GNOME, Pop!_OS, and KDE Plasma.
+- **AppImage shortcuts and autostart:** proper desktop menu shortcut and autostart generation for AppImage.
+- **Cleaner screen headers:** removed repetitive page subtitles.
+
+## [2.5.0] - 2026-11-17
+
+### Added
+- **Built-in local automation:** loopback-only local server for status queries and personal integrations.
+- **File previews and thumbnails:** disk cache and built-in viewer for images, audio, video, PDFs, and office documents.
+- **Automatic memory optimization:** periodic and manual cleanup of offscreen media caches for low tray memory usage.
+- **Multi-account foundation:** groundwork for connecting and switching Google accounts in the sidebar.
+
+### Improved
+- Faster remote folder listing and immediate storage quota refresh after downloads or deletions.
+
+## [2.4.0] - 2026-11-05
+
+### Added
+- **Transfer Queue screen:** real-time progress bars, active task cancellation, and completed-item cleanup.
+- **Cloud storage breakdown:** separate space usage for Drive, Gmail/Photos, and Trash with a quick manage-storage shortcut.
+- **Instant language switching:** switch between Portuguese (Brazil) and English in real time without restarting.
+- **UI zoom control:** adjust scaling from 100% to 300% in Settings or via `Ctrl +`, `Ctrl -`, and `Ctrl 0`.
+
+## [2.2.0] - 2026-10-18
+
+### Added
+- **Remote Google Drive browser:** browse cloud folders before choosing which ones to sync or download on demand.
+- **Full Trash integration:** view trashed Google Drive items, restore files, or permanently delete them from the app.
+- **Search and view toggle:** quick name/path search and Grid/List switching.
+
+### Improved
+- Friendly conversion and export for Google Docs, Sheets, and Slides on download.
+
+## [2.0.0] - 2026-10-02
+
+### Changed
+- Structural separation of sync engine, local service, and desktop UI.
+- New native Linux desktop UI with unified dark theme across modern and classic desktop sessions.
+
+### Added
+- **Persistent system tray icon:** close the window while keeping background sync active.
+- **Autostart with Linux session:** option to launch automatically on login.
+- **About screen:** displays version, developer info, and official repository shortcut.
+
+## [1.5.0] - 2026-09-12
+
+### Added
+- **Two sync modes per folder:** choose **Two-Way** or **Upload-Only / Backup**.
+- **Exclusion rules:** filter out temporary files, caches, and user-defined patterns.
+- **Integrity and conflict checks:** automatic content comparison before overwriting local or cloud changes.
+
+### Fixed
+- Prevented unnecessary re-uploads immediately after downloading an updated file.
+
+## [1.2.0] - 2026-08-22
+
+### Added
+- **Continuous folder watcher:** automatically detects created, modified, or moved files, debouncing rapid edits.
+- **Persistent local history:** safely stores accounts, mapped folders, and per-file state across restarts.
+- **Activity Logs screen:** detailed sync history with event-type filters and text search.
+
+## [1.0.0] - 2026-08-01
+
+### Added
+- **Initial Custodia release for Linux:** first desktop client to sync local folders with Google Drive.
+- **Secure BYO-credentials auth:** direct connection to the user's Google account with protected local key storage.
+- **Initial folder mapping:** link local Linux directories to Google Drive folders.
