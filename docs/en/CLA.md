@@ -1,6 +1,6 @@
 # Contributor License Agreement (CLA) - Custódia
 
-**Version:** 4.0.0  
+**Version:** 4.1.0  
 **Rights Holder:** Gustavo Henrique Novaes Gomes (`@GustaHerin`), operating under the project and trade name **TundraLab** (`contato.tundralab@gmail.com`)  
 **Official repository:** https://github.com/TundraLab/Custodia
 

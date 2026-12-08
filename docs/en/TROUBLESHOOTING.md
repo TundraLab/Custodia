@@ -13,7 +13,7 @@ For Linux security reasons, `.AppImage` files downloaded from a web browser do n
 
 **How to fix using your file manager (no terminal needed):**
 1. Open your **Downloads** folder (GNOME Files, Dolphin, etc.).
-2. Right-click the `.AppImage` file (`Custodia-Installer-x86_64.AppImage` or `Custodia-4.0.0-x86_64.AppImage`).
+2. Right-click the `.AppImage` file (`Custodia-Installer-x86_64.AppImage` or `Custodia-4.1.0-x86_64.AppImage`).
 3. Click **Properties**.
 4. Enable **Executable as Program** *(on some desktops: **Permissions** tab → check **Allow executing file as program** / **Is executable**)*.
 5. Close Properties and double-click the file to launch it.
@@ -34,7 +34,7 @@ On newer distributions (such as Ubuntu 24.04+, Pop!_OS, or Fedora without `fuse2
 
 **Solution 1 — Run by extracting temporarily (without FUSE):**
 ```bash
-./Custodia-4.0.0-x86_64.AppImage --appimage-extract-and-run
+./Custodia-4.1.0-x86_64.AppImage --appimage-extract-and-run
 ```
 
 **Solution 2 — Install FUSE2 support:**
@@ -116,7 +116,7 @@ The core app runs without external dependencies, but full thumbnail generation a
   ```
 - **Manual installation with `dnf`:**
   ```bash
-  sudo dnf install -y ./Custodia-4.0.0-1.x86_64.rpm
+  sudo dnf install -y ./Custodia-4.1.0-1.x86_64.rpm
   ```
 
 ---

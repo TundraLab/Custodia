@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-**Custódia target release:** `v4.0.0` (`.NET 10.0`)  
+**Custódia target release:** `v4.1.0` (`.NET 10.0`)  
 **Manifest sources:** direct dependencies declared in `src/Custodia.Desktop/Custodia.Desktop.csproj`, `src/Custodia.Core/Custodia.Core.csproj`, `src/Custodia.Api/Custodia.Api.csproj`, and `site/Custodia.Site.csproj` (full transitive tree inspectable via `dotnet list package --include-transitive`).
 
 **Custódia** is proprietary *source-available* software (All Rights Reserved), built on top of third-party open-source libraries and runtime components. Each component listed below remains governed strictly by its respective original license and copyright holders.

@@ -1,6 +1,6 @@
 # Avisos de Componentes de Terceiros (Third-Party Notices)
 
-**Versão de referência do Custódia:** `v4.0.0` (`.NET 10.0`)  
+**Versão de referência do Custódia:** `v4.1.0` (`.NET 10.0`)  
 **Origem do inventário:** dependências diretas declaradas em `src/Custodia.Desktop/Custodia.Desktop.csproj`, `src/Custodia.Core/Custodia.Core.csproj`, `src/Custodia.Api/Custodia.Api.csproj` e `site/Custodia.Site.csproj` (árvore completa reproduzível com `dotnet list package --include-transitive`).
 
 O **Custódia** é um software proprietário (*source-available*, Todos os Direitos Reservados), mas utiliza bibliotecas e componentes de código aberto em seu funcionamento. Todos os componentes listados abaixo permanecem integralmente regidos por suas respectivas licenças originais e direitos de seus autores.

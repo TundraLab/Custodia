@@ -1,6 +1,6 @@
 # Acordo de Licença de Contribuição (CLA) - Custódia
 
-**Versão:** 4.0.0  
+**Versão:** 4.1.0  
 **Titular / Responsável:** Gustavo Henrique Novaes Gomes (`@GustaHerin`), sob o nome comercial e projeto **TundraLab** (`contato.tundralab@gmail.com`)  
 **Repositório oficial:** https://github.com/TundraLab/Custodia
 

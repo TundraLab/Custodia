@@ -13,7 +13,7 @@ Por padrão de segurança do Linux, arquivos `.AppImage` baixados pelo navegador
 
 **Como resolver pelo gerenciador de arquivos (sem terminal):**
 1. Abra a pasta **Downloads** (no GNOME Arquivos, Dolphin, etc.).
-2. Clique com o botão direito no arquivo `.AppImage` (`Custodia-Installer-x86_64.AppImage` ou `Custodia-4.0.0-x86_64.AppImage`).
+2. Clique com o botão direito no arquivo `.AppImage` (`Custodia-Installer-x86_64.AppImage` ou `Custodia-4.1.0-x86_64.AppImage`).
 3. Acesse **Propriedades**.
 4. Ative a opção **Executar como programa** *(em alguns sistemas: aba **Permissões** → marcar **Permitir executar arquivo como programa** / **É executável**)*.
 5. Feche a janela de propriedades e dê dois cliques no arquivo para abrir.
@@ -34,7 +34,7 @@ Em distribuições mais novas (como Ubuntu 24.04+, Pop!_OS ou Fedora sem `fuse2`
 
 **Solução 1 — Executar extraindo temporariamente (sem FUSE):**
 ```bash
-./Custodia-4.0.0-x86_64.AppImage --appimage-extract-and-run
+./Custodia-4.1.0-x86_64.AppImage --appimage-extract-and-run
 ```
 
 **Solução 2 — Instalar o suporte FUSE2:**
@@ -116,7 +116,7 @@ O núcleo do app funciona sem dependências externas, mas a geração completa d
   ```
 - **Instalação manual com `dnf`:**
   ```bash
-  sudo dnf install -y ./Custodia-4.0.0-1.x86_64.rpm
+  sudo dnf install -y ./Custodia-4.1.0-1.x86_64.rpm
   ```
 
 ---
