@@ -2,6 +2,38 @@
 
 Todas as mudanças principais do Custódia seguem versionamento semântico (`MAJOR.MINOR.PATCH`).
 
+## [4.1.0] - 2026-12-08
+
+### Novidades
+- **Nova identidade visual e troca oficial da logo:** novo ícone oficial do **Custódia** em alta definição aplicado em todo o aplicativo Desktop, instalador gráfico, bandeja do sistema, QR Code de pareamento e aplicativo Android.
+- **Acesso pelo celular com criptografia de ponta a ponta (Desktop + app Android):** pareie celulares ou tablets em **Configurações > Acesso pelo celular** após aceitar o termo de uso e conselhos de segurança, usando QR Code exclusivo (com botão **Ampliar QR**, expiração automática com revogação e botão rápido para gerar um novo código ao vencer) que exibe animação ao ser lido, mostra o código numérico de 8 dígitos e confirma a conexão com animação. A ponte oficial `relay.tundralab.com.br` nunca armazena seus arquivos, fotos ou credenciais Google.
+- **Aba dedicada Telefone na barra lateral:** aparece automaticamente somente após aceitar e ativar o acesso pelo celular, reunindo o status da ponte criptografada, o link informativo `relay.tundralab.com.br`, os dispositivos conectados (com detecção automática entre celular e tablet) e o resumo de pastas e transferências.
+- **App Android completo com identidade TundraLab, temas Claro/Escuro e 3 widgets interativos:**
+  - **3 widgets nativos para a tela inicial** (**Custódia · Compacto**, **Custódia · Painel** e **Custódia · Nuvem**) com adaptação automática aos temas Claro e Escuro do Android, atualização direta ao vivo em um toque, resumo de armazenamento, botão rápido de sincronização, alternância de contas (`>`) e troca de PCs pareados.
+  - **Cenários exclusivos da TundraLab nos temas Claro e Escuro** nas telas de primeira inicialização, leitura de QR Code, digitação do código PIN (2FA), painel principal e modo **PC desconectado** (com pinguim dormindo na tundra em versão noturna e diurna e reconexão silenciosa em segundo plano).
+  - Atualização automática em tempo real de pastas e atividades (com até 150 itens recentes), diferenciando visualmente **Envio**, **Download** e **Exclusão**, cabeçalho reorganizado com seletor de PCs pareados e cápsula de ações, e engrenagem de **Configurações** com tema (**Escuro**, **Claro** ou **Sistema**), 6 cores de destaque e idioma sincronizados em tempo real com o computador.
+  - Serviço em segundo plano otimizado para Android 15/16 com opções de **silenciar apenas o som** ou **silenciar todas as notificações**, alertas escopados para a conta Google ativa e proteção contra encerramento pela economia de bateria.
+- **Pasta virtual do Google Drive (`~/Custódia`) com Drives Compartilhados:** acesse **Meu Drive**, **Compartilhados comigo** e **Drives compartilhados** diretamente no gerenciador de arquivos sob demanda, sem precisar baixar todos os arquivos para o disco.
+- **Tratamento interativo de conflitos e histórico de versões do Drive:** nova política **Perguntar antes de sobrescrever** com diálogo visual lado a lado (comparando tamanho, data e miniaturas entre computador e nuvem) e opção de aplicar aos próximos conflitos do ciclo, além do modal **Histórico de versões** no menu de arquivos para baixar ou restaurar revisões anteriores sem perder o histórico no Google Drive.
+- **Sincronização incremental (Delta Sync), cor de destaque do sistema e cofre de credenciais nativo no Linux:** ciclos automáticos agora consultam apenas mudanças reais na nuvem, as preferências visuais incluem acompanhamento automático da cor de destaque do GNOME (**Automático (Sistema GNOME)**) e os tokens da conta passam a ser protegidos em repouso pelo cofre nativo do sistema (GNOME Keyring / KWallet) com criptografia AES-256-GCM e migração transparente.
+- **Integração nativa com Nautilus (GNOME) e Dolphin (KDE):** veja emblemas de status direto nos arquivos sincronizados, adicione atalhos na barra lateral do gerenciador de arquivos e use o menu de contexto para sincronizar, pausar/retomar, copiar link de compartilhamento, abrir no Google Drive ou exibir no Custódia.
+- **Trocar pasta local sem baixar tudo novamente:** novo botão e atalho **Trocar pasta** em **Pastas de Sincronização** para mover uma pasta sincronizada para outro diretório no computador sem apagar arquivos no Google Drive nem refazer downloads.
+- **Escolha do leitor de vídeo padrão:** selecione em **Configurações** se deseja abrir vídeos no modo automático (com prioridade para leitores dedicados como MPV ou VLC), no leitor padrão do sistema ou em um aplicativo personalizado.
+
+### Melhorias
+- **Telas de Configurações, Sobre e Telefone reformuladas:** melhor aproveitamento da largura da janela, aba **Sincronização** organizada em blocos claros com lista interativa para bloquear arquivos e pastas (botão `+` e etiquetas vermelhas), aba **API Local** simplificada sem jargões técnicos, campos numéricos e caixas de seleção reconstruídos sem bordas vazadas, cartões clicáveis alinhados e remoção de marcadores ou pílulas visuais desnecessárias.
+- **Contas, notificações e múltiplas contas:** área dedicada para arrastar ou escolher o arquivo `.json` com validação automática das credenciais Google (com opção rápida de conectar outras contas usando o JSON já ativo ou enviar um arquivo próprio para cada conta), botão rápido `>` na barra lateral e no app Android para alternar contas, notificações escopadas somente para a conta ativa e seletor direto em **Configurações** e na **bandeja do sistema** para silenciar apenas o som ou silenciar todas as notificações.
+- **Pré-visualização e carregamento de mídia mais rápidos:** ajuste no limite para pré-visualização imediata dentro do aplicativo e abertura mais confiável de vídeos em leitores externos.
+
+### Corrigido
+- **Estabilidade em segundo plano e reconexão no app Android:** corrigidos fechamentos inesperados durante reconexões simultâneas e o limite de tempo do serviço em segundo plano no Android 15/16, além de eliminar piscadas na tela offline durante a busca silenciosa de reconexão.
+- **Sincronização de desconexão entre celular e PC:** ao desconectar um aparelho pelo app Android, ele agora também é removido imediatamente da lista de dispositivos no Custódia do computador, além de limpar avisos antigos de QR gerado após concluir o pareamento.
+- **Leitura da lista de pastas no Android:** corrigida a compatibilidade do estado de sincronização das pastas entre o Desktop e o aplicativo móvel.
+- **Compartilhamento de arquivos somente leitura e pastas:** corrigido o erro ao abrir opções de compartilhamento em itens com permissão limitada (permitindo copiar o link normalmente), melhorado o link direto para pastas, adicionada rolagem na lista de permissões e exibido aviso claro quando a sessão expirar.
+- **Arrastar e soltar (Drag-and-Drop) e fluidez das animações no Linux:** envio de arquivos em **Meus Arquivos** e importação do arquivo `.json` de credenciais diretamente sobre o painel em **Configurações > Contas** com destaque visual ao arrastar, além de correções nas transformações e animações para deixar a interface do desktop mais leve e suave.
+- **Extensão do Nautilus e ações do gerenciador de arquivos:** corrigida a abertura do aplicativo em diferentes formatos de instalação, abertura de links no navegador quando executado via AppImage, notificações explícitas nas ações, foco automático da janela no Wayland/GNOME e direcionamento direto para a aba **Contas** se a sessão estiver expirada.
+- **Restauração de sessão ao iniciar:** o Custódia não exibe mais contas com login vencido como conectadas após falhas de renovação silenciosa.
+
 ## [4.0.0] - 2026-11-27
 
 ### Novidades

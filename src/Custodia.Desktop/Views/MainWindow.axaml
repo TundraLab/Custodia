@@ -4,7 +4,7 @@
         x:Class="TundraDrive.Desktop.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="{Binding Loc.WindowTitle}"
-        Icon="avares://Custodia/Assets/custodia-icon.png"
+        Icon="avares://Custodia/Assets/logo_c.png"
         Width="1120"
         Height="740"
         MinWidth="680"
@@ -101,6 +101,15 @@
                   <PathIcon Width="16" Height="16"
                             Data="{StaticResource TundraBrandGlyphGeometry}" />
                   <TextBlock FontSize="13.5" Text="{Binding Loc.NavAbout}" VerticalAlignment="Center" IsVisible="{Binding !IsSidebarCompact}" />
+                </StackPanel>
+              </ListBoxItem>
+
+              <ListBoxItem IsVisible="{Binding IsPhoneTabVisible}"
+                           ToolTip.Tip="{Binding Loc.NavPhone}">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                  <PathIcon Width="16" Height="16"
+                            Data="{StaticResource TundraPhoneGeometry}" />
+                  <TextBlock FontSize="13.5" Text="{Binding Loc.NavPhone}" VerticalAlignment="Center" IsVisible="{Binding !IsSidebarCompact}" />
                 </StackPanel>
               </ListBoxItem>
             </ListBox>
@@ -212,13 +221,29 @@
                 </Grid>
 
                 <!-- Connected account switcher -->
-                <ComboBox HorizontalAlignment="Stretch"
-                          FontSize="11.5"
-                          IsVisible="{Binding AccountsVm.HasMultipleAccounts}"
+                <Grid ColumnDefinitions="*,Auto"
+                      ColumnSpacing="6"
+                      IsVisible="{Binding AccountsVm.HasMultipleAccounts}">
+                  <ComboBox Grid.Column="0"
+                            HorizontalAlignment="Stretch"
+                            FontSize="11.5"
+                            IsEnabled="{Binding !AccountsVm.IsBusy}"
+                            ItemsSource="{Binding AccountsVm.SavedAccounts}"
+                            SelectedIndex="{Binding AccountsVm.SelectedAccountIndex}"
+                            ToolTip.Tip="{Binding Loc.SwitchAccountLabel}" />
+                  <Button Grid.Column="1"
+                          Classes="m3-tonal m3-icon"
+                          Width="28"
+                          Height="28"
+                          VerticalAlignment="Center"
                           IsEnabled="{Binding !AccountsVm.IsBusy}"
-                          ItemsSource="{Binding AccountsVm.SavedAccounts}"
-                          SelectedIndex="{Binding AccountsVm.SelectedAccountIndex}"
-                          ToolTip.Tip="{Binding Loc.SwitchAccountLabel}" />
+                          ToolTip.Tip="{Binding Loc.QuickSwitchAccountTooltip}"
+                          Command="{Binding AccountsVm.SwitchToNextAccountCommand}">
+                    <PathIcon Width="12"
+                              Height="12"
+                              Data="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6z" />
+                  </Button>
+                </Grid>
 
                 <!-- Account actions -->
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="6" IsVisible="{Binding AccountsVm.IsConnected}">
@@ -530,6 +555,137 @@
       </Grid>
     </Grid>
     </LayoutTransformControl>
+
+    <!-- Interactive Sync Conflict Comparison Modal -->
+    <Border IsVisible="{Binding IsConflictDialogVisible}"
+            Background="{DynamicResource M3ModalScrim}"
+            Padding="24"
+            ZIndex="95">
+      <Border Classes="m3-dialog m3-pop-in"
+              MaxWidth="720"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              Padding="24">
+        <StackPanel Spacing="16">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+            <Border Grid.Column="0"
+                    Width="40" Height="40"
+                    CornerRadius="12"
+                    Background="{DynamicResource M3WarningContainer}"
+                    VerticalAlignment="Center">
+              <PathIcon Width="20" Height="20"
+                        Foreground="{DynamicResource M3Warning}"
+                        Data="{StaticResource TundraAlertGeometry}" />
+            </Border>
+            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+              <TextBlock FontSize="17"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource M3OnSurface}"
+                         Text="{Binding Loc.ConflictDialogTitle}" />
+              <TextBlock Classes="m3-meta"
+                         FontSize="12.5"
+                         TextWrapping="Wrap"
+                         Text="{Binding Loc.ConflictDialogSubtitle}" />
+            </StackPanel>
+          </Grid>
+
+          <Border Classes="m3-card-inset" Padding="14,10">
+            <StackPanel Spacing="2">
+              <TextBlock FontSize="14"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource M3OnSurface}"
+                         Text="{Binding ConflictFileTitle}"
+                         TextTrimming="CharacterEllipsis" />
+              <TextBlock Classes="m3-meta"
+                         FontSize="11.5"
+                         FontFamily="monospace"
+                         Text="{Binding ConflictLocationText}"
+                         TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </Border>
+
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+            <!-- Local version comparison card -->
+            <Border Grid.Column="0" Classes="m3-card-inset" Padding="14">
+              <StackPanel Spacing="10">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <PathIcon Width="15" Height="15"
+                            Foreground="{DynamicResource M3Primary}"
+                            Data="M4 6h18V4H4c-1.1 0-2 .9-2 2v11H0v3h14v-3H4V6zm19 2h-6c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h6c.55 0 1-.45 1-1V9c0-.55-.45-1-1-1zm-1 9h-4v-7h4v7z" />
+                  <TextBlock FontSize="13"
+                             FontWeight="SemiBold"
+                             Foreground="{DynamicResource M3OnSurface}"
+                             Text="{Binding Loc.ConflictLocalColumnTitle}" />
+                </StackPanel>
+
+                <Border CornerRadius="10"
+                        ClipToBounds="True"
+                        MaxHeight="130"
+                        HorizontalAlignment="Center"
+                        IsVisible="{Binding HasConflictLocalPreview}">
+                  <Image Source="{Binding ConflictLocalPreviewBitmap}" Stretch="Uniform" />
+                </Border>
+
+                <StackPanel Spacing="4">
+                  <TextBlock Classes="m3-meta" FontSize="12.5" Text="{Binding ConflictLocalSizeText}" />
+                  <TextBlock Classes="m3-meta" FontSize="12" Text="{Binding ConflictLocalDateText}" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <!-- Remote Google Drive version comparison card -->
+            <Border Grid.Column="1" Classes="m3-card-inset" Padding="14">
+              <StackPanel Spacing="10">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <PathIcon Width="15" Height="15"
+                            Foreground="{DynamicResource M3Success}"
+                            Data="{StaticResource TundraCloudSyncGeometry}" />
+                  <TextBlock FontSize="13"
+                             FontWeight="SemiBold"
+                             Foreground="{DynamicResource M3OnSurface}"
+                             Text="{Binding Loc.ConflictRemoteColumnTitle}" />
+                </StackPanel>
+
+                <Border CornerRadius="10"
+                        ClipToBounds="True"
+                        MaxHeight="130"
+                        HorizontalAlignment="Center"
+                        IsVisible="{Binding HasConflictRemotePreview}">
+                  <Image Source="{Binding ConflictRemotePreviewBitmap}" Stretch="Uniform" />
+                </Border>
+
+                <StackPanel Spacing="4">
+                  <TextBlock Classes="m3-meta" FontSize="12.5" Text="{Binding ConflictRemoteSizeText}" />
+                  <TextBlock Classes="m3-meta" FontSize="12" Text="{Binding ConflictRemoteDateText}" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </Grid>
+
+          <CheckBox IsChecked="{Binding ConflictApplyToAllRemaining, Mode=TwoWay}"
+                    Content="{Binding Loc.ConflictApplyToAllLabel}" />
+
+          <WrapPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Classes="m3-outlined m3-compact"
+                    Margin="0,0,8,4"
+                    Content="{Binding Loc.ConflictSkipButton}"
+                    Command="{Binding ChooseConflictSkipCommand}" />
+            <Button Classes="m3-tonal m3-compact"
+                    Margin="0,0,8,4"
+                    Content="{Binding Loc.ConflictKeepBothButton}"
+                    Command="{Binding ChooseConflictKeepBothCommand}" />
+            <Button Classes="m3-outlined m3-compact"
+                    Margin="0,0,8,4"
+                    Content="{Binding Loc.ConflictKeepRemoteButton}"
+                    Command="{Binding ChooseConflictKeepRemoteCommand}" />
+            <Button Classes="m3-filled m3-compact"
+                    Margin="0,0,0,4"
+                    Content="{Binding Loc.ConflictKeepLocalButton}"
+                    Command="{Binding ChooseConflictKeepLocalCommand}" />
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+    </Border>
 
     <!-- First-run Privacy and Terms acceptance modal -->
     <Border IsVisible="{Binding IsLegalConsentVisible}"

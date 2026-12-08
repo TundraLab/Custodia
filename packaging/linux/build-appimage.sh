@@ -43,10 +43,10 @@ fi
 cp -a "${PUBLISH_DIR}/." "${APPDIR}/usr/bin/"
 chmod +x "${APPDIR}/usr/bin/Custodia"
 
-cp "${ASSETS_DIR}/custodia-icon.png" "${APPDIR}/custodia.png"
-cp "${ASSETS_DIR}/custodia-icon.png" "${APPDIR}/.DirIcon"
-cp "${ASSETS_DIR}/custodia-icon.png" "${APPDIR}/usr/share/icons/hicolor/256x256/apps/custodia.png"
-cp "${ASSETS_DIR}/custodia-icon.svg" "${APPDIR}/usr/share/icons/hicolor/scalable/apps/custodia.svg"
+cp "${ASSETS_DIR}/logo_c.png" "${APPDIR}/custodia.png"
+cp "${ASSETS_DIR}/logo_c.png" "${APPDIR}/.DirIcon"
+cp "${ASSETS_DIR}/logo_c.png" "${APPDIR}/usr/share/icons/hicolor/256x256/apps/custodia.png"
+cp "${ASSETS_DIR}/logo_c.svg" "${APPDIR}/usr/share/icons/hicolor/scalable/apps/custodia.svg"
 
 cat > "${APPDIR}/custodia.desktop" <<'EOF'
 [Desktop Entry]

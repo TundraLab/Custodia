@@ -20,8 +20,19 @@ public static class ThemeAccentService
     public const string AmberAccentId = "amber";
     public const string RoseAccentId = "rose";
     public const string CyanAccentId = "cyan";
+    public const string SystemAccentId = "system";
 
     private static readonly string[] ThemeOrder = [DarkThemeId, LightThemeId, SystemThemeId];
+    private static readonly string[] AccentOrder =
+    [
+        BlueAccentId,
+        EmeraldAccentId,
+        PurpleAccentId,
+        AmberAccentId,
+        RoseAccentId,
+        CyanAccentId,
+        SystemAccentId
+    ];
 
     private sealed record AccentPalette(
         string Id,
@@ -230,11 +241,11 @@ public static class ThemeAccentService
     public static string NormalizeAccent(string? accent)
     {
         var normalized = accent?.Trim();
-        foreach (var palette in DarkPalettes)
+        foreach (var id in AccentOrder)
         {
-            if (string.Equals(normalized, palette.Id, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(normalized, id, StringComparison.OrdinalIgnoreCase))
             {
-                return palette.Id;
+                return id;
             }
         }
 
@@ -244,9 +255,9 @@ public static class ThemeAccentService
     public static int GetAccentIndex(string? accent)
     {
         var normalized = NormalizeAccent(accent);
-        for (var i = 0; i < DarkPalettes.Length; i++)
+        for (var i = 0; i < AccentOrder.Length; i++)
         {
-            if (DarkPalettes[i].Id == normalized)
+            if (AccentOrder[i] == normalized)
             {
                 return i;
             }
@@ -256,7 +267,70 @@ public static class ThemeAccentService
     }
 
     public static string GetAccentIdByIndex(int index) =>
-        index >= 0 && index < DarkPalettes.Length ? DarkPalettes[index].Id : BlueAccentId;
+        index >= 0 && index < AccentOrder.Length ? AccentOrder[index] : BlueAccentId;
+
+    internal static string MapGnomeAccentName(string? gnomeAccent)
+    {
+        var clean = gnomeAccent?.Trim().Trim('\'', '"').ToLowerInvariant();
+        return clean switch
+        {
+            "teal" or "green" => EmeraldAccentId,
+            "purple" => PurpleAccentId,
+            "yellow" or "orange" => AmberAccentId,
+            "red" or "pink" => RoseAccentId,
+            "slate" => CyanAccentId,
+            _ => BlueAccentId
+        };
+    }
+
+    private static string ResolveSystemAccentId()
+    {
+        try
+        {
+            if (!OperatingSystem.IsLinux() ||
+                string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS")))
+            {
+                return BlueAccentId;
+            }
+
+            const string gsettingsPath = "/usr/bin/gsettings";
+            if (!File.Exists(gsettingsPath))
+            {
+                return BlueAccentId;
+            }
+
+            var psi = new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = gsettingsPath,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            psi.ArgumentList.Add("get");
+            psi.ArgumentList.Add("org.gnome.desktop.interface");
+            psi.ArgumentList.Add("accent-color");
+
+            using var process = System.Diagnostics.Process.Start(psi);
+            if (process is null)
+            {
+                return BlueAccentId;
+            }
+
+            var stdout = process.StandardOutput.ReadToEnd();
+            if (!process.WaitForExit(350))
+            {
+                try { process.Kill(entireProcessTree: true); } catch { }
+                return BlueAccentId;
+            }
+
+            return process.ExitCode == 0 ? MapGnomeAccentName(stdout) : BlueAccentId;
+        }
+        catch
+        {
+            return BlueAccentId;
+        }
+    }
 
     public static IBrush ResolveThemeBrush(string darkHex, string lightHex)
     {
@@ -323,7 +397,10 @@ public static class ThemeAccentService
 
             ApplyBaseSurfaceResources(app, isLight);
 
-            var accentIdx = GetAccentIndex(_currentAccentId);
+            var effectiveAccentId = string.Equals(_currentAccentId, SystemAccentId, StringComparison.Ordinal)
+                ? ResolveSystemAccentId()
+                : _currentAccentId;
+            var accentIdx = Math.Clamp(GetAccentIndex(effectiveAccentId), 0, DarkPalettes.Length - 1);
             var palette = isLight ? LightPalettes[accentIdx] : DarkPalettes[accentIdx];
             ApplyAccentResources(app, palette, isLight);
             UpdateBrandDrawings(app, palette, isLight);
@@ -521,12 +598,12 @@ public static class ThemeAccentService
         brandGroup.Children.Add(new GeometryDrawing
         {
             Brush = onSurface,
-            Geometry = Geometry.Parse("M 12.0,3.0 L 3.0,12.0 L 12.0,21.0 L 14.0,19.0 L 7.0,12.0 L 14.0,5.0 Z")
+            Geometry = Geometry.Parse("M 18.28,1.97 L 22.03,5.72 L 18.84,9.00 L 16.12,6.28 L 9.28,6.28 L 6.28,9.28 L 6.28,14.72 L 9.28,17.72 L 16.12,17.72 L 18.84,15.00 L 22.03,18.28 L 18.28,22.03 L 7.12,22.03 L 1.69,16.59 L 1.69,7.41 L 7.12,1.97 Z M 10.91,10.69 L 11.90,11.69 Q 12.17,11.95 11.90,12.22 L 10.91,13.21 Q 10.64,13.48 10.38,13.21 L 9.38,12.22 Q 9.12,11.95 9.38,11.69 L 10.38,10.69 Q 10.64,10.43 10.91,10.69 Z")
         });
         brandGroup.Children.Add(new GeometryDrawing
         {
             Brush = primary,
-            Geometry = Geometry.Parse("M 21.0,8.2 L 16.8,4.0 L 8.8,12.0 L 16.8,20.0 L 21.0,15.8 L 19.0,13.8 L 16.8,16.0 L 12.8,12.0 L 16.8,8.0 L 19.0,10.2 Z")
+            Geometry = Geometry.Parse("M 14.72,9.84 L 20.44,9.84 L 22.31,12.00 L 20.44,14.16 L 14.72,14.16 L 12.84,12.00 Z")
         });
         app.Resources["TundraBrandGlyphDrawing"] = new DrawingImage(brandGroup);
 

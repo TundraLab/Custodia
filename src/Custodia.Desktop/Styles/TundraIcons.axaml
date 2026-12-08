@@ -9,7 +9,7 @@
 
   <StreamGeometry x:Key="TundraFolderGeometry">M 3.6,4.6 L 9.8,4.6 L 12.0,6.8 L 20.4,6.8 L 22.0,8.4 L 22.0,18.0 L 20.4,19.6 L 3.6,19.6 L 2.0,18.0 L 2.0,6.2 Z M 4.4,6.4 L 3.8,7.0 L 3.8,17.2 L 4.4,17.8 L 19.6,17.8 L 20.2,17.2 L 20.2,9.2 L 19.6,8.6 L 11.2,8.6 L 9.0,6.4 Z M 8.2,12.0 L 9.5,10.7 L 12.0,13.2 L 14.5,10.7 L 15.8,12.0 L 12.0,15.8 Z</StreamGeometry>
 
-  <StreamGeometry x:Key="TundraBrandGlyphGeometry">M 12.0,3.0 L 3.0,12.0 L 12.0,21.0 L 14.0,19.0 L 7.0,12.0 L 14.0,5.0 Z M 21.0,8.2 L 16.8,4.0 L 8.8,12.0 L 16.8,20.0 L 21.0,15.8 L 19.0,13.8 L 16.8,16.0 L 12.8,12.0 L 16.8,8.0 L 19.0,10.2 Z</StreamGeometry>
+  <StreamGeometry x:Key="TundraBrandGlyphGeometry">M 18.28,1.97 L 22.03,5.72 L 18.84,9.00 L 16.12,6.28 L 9.28,6.28 L 6.28,9.28 L 6.28,14.72 L 9.28,17.72 L 16.12,17.72 L 18.84,15.00 L 22.03,18.28 L 18.28,22.03 L 7.12,22.03 L 1.69,16.59 L 1.69,7.41 L 7.12,1.97 Z M 10.91,10.69 L 11.90,11.69 Q 12.17,11.95 11.90,12.22 L 10.91,13.21 Q 10.64,13.48 10.38,13.21 L 9.38,12.22 Q 9.12,11.95 9.38,11.69 L 10.38,10.69 Q 10.64,10.43 10.91,10.69 Z M 14.72,9.84 L 20.44,9.84 L 22.31,12.00 L 20.44,14.16 L 14.72,14.16 L 12.84,12.00 Z</StreamGeometry>
 
   <StreamGeometry x:Key="TundraNodesGeometry">M 5.8,15.1 A 3.1,3.1 0 1 1 5.8,21.3 A 3.1,3.1 0 1 1 5.8,15.1 Z M 5.8,16.9 A 1.3,1.3 0 1 0 5.8,19.5 A 1.3,1.3 0 1 0 5.8,16.9 Z M 18.2,2.7 A 3.1,3.1 0 1 1 18.2,8.9 A 3.1,3.1 0 1 1 18.2,2.7 Z M 18.2,4.5 A 1.3,1.3 0 1 0 18.2,7.1 A 1.3,1.3 0 1 0 18.2,4.5 Z M 4.9,15.2 L 4.9,8.2 L 8.2,4.9 L 15.2,4.9 L 15.2,6.7 L 9.0,6.7 L 6.7,9.0 L 6.7,15.2 Z M 17.3,8.8 L 19.1,8.8 L 19.1,15.8 L 15.8,19.1 L 8.8,19.1 L 8.8,17.3 L 15.0,17.3 L 17.3,15.0 Z M 9.4,11.2 L 10.6,10.0 L 12.0,11.4 L 13.4,10.0 L 14.6,11.2 L 12.0,13.8 Z</StreamGeometry>
 
@@ -29,14 +29,16 @@
   <StreamGeometry x:Key="TundraShareGeometry">M 17.5,2.0 A 3.5,3.5 0 1 1 17.5,9.0 A 3.5,3.5 0 1 1 17.5,2.0 Z M 17.5,4.1 A 1.4,1.4 0 1 0 17.5,6.9 A 1.4,1.4 0 1 0 17.5,4.1 Z M 6.5,8.5 A 3.5,3.5 0 1 1 6.5,15.5 A 3.5,3.5 0 1 1 6.5,8.5 Z M 6.5,10.6 A 1.4,1.4 0 1 0 6.5,13.4 A 1.4,1.4 0 1 0 6.5,10.6 Z M 17.5,15.0 A 3.5,3.5 0 1 1 17.5,22.0 A 3.5,3.5 0 1 1 17.5,15.0 Z M 17.5,17.1 A 1.4,1.4 0 1 0 17.5,19.9 A 1.4,1.4 0 1 0 17.5,17.1 Z M 8.7,9.6 L 14.4,6.2 L 15.5,8.1 L 9.8,11.5 Z M 9.8,12.5 L 15.5,15.9 L 14.4,17.8 L 8.7,14.4 Z</StreamGeometry>
   <StreamGeometry x:Key="TundraLinkGeometry">M 9.5,6.6 H 7.0 A 4.9,4.9 0 0 0 7.0,16.4 H 9.5 V 13.8 H 7.0 A 2.3,2.3 0 0 1 7.0,9.2 H 9.5 Z M 14.5,6.6 H 17.0 A 4.9,4.9 0 0 1 17.0,16.4 H 14.5 V 13.8 H 17.0 A 2.3,2.3 0 0 0 17.0,9.2 H 14.5 Z M 8.2,10.2 H 15.8 V 12.8 H 8.2 Z</StreamGeometry>
   <StreamGeometry x:Key="TundraRetryGeometry">M 13.53,3.33 A 8.8,8.8 0 1 1 3.96,8.42 L 3.96,4.00 L 6.50,4.00 L 6.50,7.15 L 10.60,7.15 L 10.60,9.65 L 6.52,9.56 A 6.0,6.0 0 1 0 13.04,6.09 Z</StreamGeometry>
+  <StreamGeometry x:Key="TundraPhoneGeometry">M 7.5,2.0 H 16.5 C 17.6,2.0 18.5,2.9 18.5,4.0 V 20.0 C 18.5,21.1 17.6,22.0 16.5,22.0 H 7.5 C 6.4,22.0 5.5,21.1 5.5,20.0 V 4.0 C 5.5,2.9 6.4,2.0 7.5,2.0 Z M 7.5,5.0 V 18.0 H 16.5 V 5.0 Z M 10.5,19.4 H 13.5 V 20.6 H 10.5 Z</StreamGeometry>
+  <StreamGeometry x:Key="TundraTabletGeometry">M 4.0,3.5 H 20.0 C 21.1,3.5 22.0,4.4 22.0,5.5 V 18.5 C 22.0,19.6 21.1,20.5 20.0,20.5 H 4.0 C 2.9,20.5 2.0,19.6 2.0,18.5 V 5.5 C 2.0,4.4 2.9,3.5 4.0,3.5 Z M 5.2,5.5 V 18.5 H 18.8 V 5.5 Z M 19.8,10.5 V 13.5 H 20.9 V 10.5 Z</StreamGeometry>
 
   <!-- Multi-tone Material Design 3 Dark Blue vector drawings (24x24 viewport) -->
 
   <DrawingImage x:Key="TundraBrandGlyphDrawing">
     <DrawingGroup>
       <GeometryDrawing Brush="Transparent" Geometry="M 0,0 H 24 V 24 H 0 Z" />
-      <GeometryDrawing Brush="#E2E2E9" Geometry="M 12.0,3.0 L 3.0,12.0 L 12.0,21.0 L 14.0,19.0 L 7.0,12.0 L 14.0,5.0 Z" />
-      <GeometryDrawing Brush="#A8C7FA" Geometry="M 21.0,8.2 L 16.8,4.0 L 8.8,12.0 L 16.8,20.0 L 21.0,15.8 L 19.0,13.8 L 16.8,16.0 L 12.8,12.0 L 16.8,8.0 L 19.0,10.2 Z" />
+      <GeometryDrawing Brush="#E2E2E9" Geometry="M 18.28,1.97 L 22.03,5.72 L 18.84,9.00 L 16.12,6.28 L 9.28,6.28 L 6.28,9.28 L 6.28,14.72 L 9.28,17.72 L 16.12,17.72 L 18.84,15.00 L 22.03,18.28 L 18.28,22.03 L 7.12,22.03 L 1.69,16.59 L 1.69,7.41 L 7.12,1.97 Z M 10.91,10.69 L 11.90,11.69 Q 12.17,11.95 11.90,12.22 L 10.91,13.21 Q 10.64,13.48 10.38,13.21 L 9.38,12.22 Q 9.12,11.95 9.38,11.69 L 10.38,10.69 Q 10.64,10.43 10.91,10.69 Z" />
+      <GeometryDrawing Brush="#A8C7FA" Geometry="M 14.72,9.84 L 20.44,9.84 L 22.31,12.00 L 20.44,14.16 L 14.72,14.16 L 12.84,12.00 Z" />
     </DrawingGroup>
   </DrawingImage>
 
@@ -121,6 +123,44 @@
       <GeometryDrawing Brush="#D3E3FD" Geometry="M 3.5,14.5 L 5.5,12.5 L 7.5,14.5 L 7.5,20.5 L 5.5,18.5 L 3.5,20.5 Z" />
       <GeometryDrawing Brush="#7FCFFF" Geometry="M 10.0,11.5 L 12.0,9.5 L 14.0,11.5 L 14.0,20.5 L 12.0,18.5 L 10.0,20.5 Z M 10.0,8.2 L 12.0,6.2 L 14.0,8.2 L 14.0,9.8 L 12.0,7.8 L 10.0,9.8 Z" />
       <GeometryDrawing Brush="#A8C7FA" Geometry="M 16.5,8.5 L 18.5,6.5 L 20.5,8.5 L 20.5,20.5 L 18.5,18.5 L 16.5,20.5 Z M 16.5,5.2 L 18.5,3.2 L 20.5,5.2 L 20.5,6.8 L 18.5,4.8 L 16.5,6.8 Z" />
+    </DrawingGroup>
+  </DrawingImage>
+
+  <DrawingImage x:Key="TundraPhoneDeviceDrawing">
+    <DrawingGroup>
+      <GeometryDrawing Brush="Transparent" Geometry="M 0,0 H 24 V 24 H 0 Z" />
+      <GeometryDrawing Geometry="M 8.2,2.5 H 15.8 C 16.9,2.5 17.8,3.4 17.8,4.5 V 19.5 C 17.8,20.6 16.9,21.5 15.8,21.5 H 8.2 C 7.1,21.5 6.2,20.6 6.2,19.5 V 4.5 C 6.2,3.4 7.1,2.5 8.2,2.5 Z">
+        <GeometryDrawing.Pen>
+          <Pen Brush="#C4C6D0" Thickness="1.6" LineCap="Round" LineJoin="Round" />
+        </GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M 10.6,5.0 H 13.4">
+        <GeometryDrawing.Pen>
+          <Pen Brush="#9296A4" Thickness="1.4" LineCap="Round" />
+        </GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M 10.2,18.8 H 13.8">
+        <GeometryDrawing.Pen>
+          <Pen Brush="#A8C7FA" Thickness="1.6" LineCap="Round" />
+        </GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage>
+
+  <DrawingImage x:Key="TundraTabletDeviceDrawing">
+    <DrawingGroup>
+      <GeometryDrawing Brush="Transparent" Geometry="M 0,0 H 24 V 24 H 0 Z" />
+      <GeometryDrawing Geometry="M 4.2,4.2 H 19.8 C 20.9,4.2 21.8,5.1 21.8,6.2 V 17.8 C 21.8,18.9 20.9,19.8 19.8,19.8 H 4.2 C 3.1,19.8 2.2,18.9 2.2,17.8 V 6.2 C 2.2,5.1 3.1,4.2 4.2,4.2 Z">
+        <GeometryDrawing.Pen>
+          <Pen Brush="#C4C6D0" Thickness="1.6" LineCap="Round" LineJoin="Round" />
+        </GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M 19.2,10.2 V 13.8">
+        <GeometryDrawing.Pen>
+          <Pen Brush="#A8C7FA" Thickness="1.6" LineCap="Round" />
+        </GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Brush="#9296A4" Geometry="M 4.6,11.2 A 0.8,0.8 0 1 1 4.6,12.8 A 0.8,0.8 0 1 1 4.6,11.2 Z" />
     </DrawingGroup>
   </DrawingImage>
 

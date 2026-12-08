@@ -15,9 +15,9 @@ Custódia is designed around a **local-first** principle: your files, metadata, 
 
 ---
 
-## 2. Local Storage and POSIX Permissions (`0700` / `0600`)
+## 2. Local Storage, `libsecret` Vault (AES-256-GCM), and POSIX Permissions (`0700` / `0600`)
 
-All sensitive directories and files created by Custódia receive permissions restricted to the current user:
+All sensitive directories and files created by Custódia receive permissions restricted to the current user, and OAuth2 tokens in `~/.local/share/custodia/tokens/` are encrypted at rest with **AES-256-GCM** using a master key stored in the native Linux Secret Service (**GNOME Keyring** / **KWallet** via `libsecret`, with transparent migration of legacy tokens and `0600` fallback on headless systems):
 
 | Path | Contents | Permission |
 | :--- | :--- | :--- |
@@ -26,9 +26,9 @@ All sensitive directories and files created by Custódia receive permissions res
 | `~/.config/custodia/contas/<email>/credentials.json` | Desktop OAuth2 client credentials | `0600` |
 | `~/.config/custodia/contas/<email>/conta.json` | Connected account metadata | `0600` |
 | `~/.config/custodia/contas/<email>/pastas-sincronizadas.json` | Account synced folder mappings | `0600` |
-| `~/.local/share/custodia/tokens/` | Local OAuth2 token store directory | `0700` |
-| `~/.local/share/custodia/tokens/*` | Stored OAuth2 token files (`refresh_token` / `access_token`) | `0600` |
-| `~/.local/share/custodia/custodia.db` | Local SQLite database (sync state, MD5/SHA256 hashes, and logs) | `0600` |
+| `~/.local/share/custodia/tokens/` | Local OAuth2 token vault directory | `0700` |
+| `~/.local/share/custodia/tokens/*` | OAuth2 tokens encrypted in AES-256-GCM (`CUSTODIA_ENC_V1`) via `libsecret` | `0600` |
+| `~/.local/share/custodia/custodia.db` | Local SQLite database (sync state, delta page tokens, MD5/SHA256 hashes, and logs) | `0600` |
 
 ---
 

@@ -27,6 +27,12 @@ public interface ISyncStateRepository
     Task<long> AddActivityLogAsync(SyncActivityLog log, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<SyncActivityLog>> GetActivityLogsAsync(ActivitySeverity? minSeverity = null, string? searchText = null, int limit = 250, CancellationToken cancellationToken = default);
     Task ClearActivityLogsAsync(CancellationToken cancellationToken = default);
+
+    Task<string?> GetSyncMetadataAsync(string key, CancellationToken cancellationToken = default) =>
+        Task.FromResult<string?>(null);
+
+    Task SetSyncMetadataAsync(string key, string value, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
 }
 
 public interface ITransferResumeRepository

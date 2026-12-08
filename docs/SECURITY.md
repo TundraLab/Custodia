@@ -15,9 +15,9 @@ O Custódia foi projetado sob o princípio de **execução local direta** (*loca
 
 ---
 
-## 2. Armazenamento Local e Permissões POSIX (`0700` / `0600`)
+## 2. Armazenamento Local, Cofre `libsecret` (AES-256-GCM) e Permissões POSIX (`0700` / `0600`)
 
-Todos os diretórios e arquivos sensíveis criados pelo Custódia recebem permissões restritas ao usuário atual:
+Todos os diretórios e arquivos sensíveis criados pelo Custódia recebem permissões restritas ao usuário atual, e os tokens OAuth2 em `~/.local/share/custodia/tokens/` são criptografados em repouso com **AES-256-GCM** usando uma chave mestra armazenada no serviço de chaves nativo do Linux (**GNOME Keyring** / **KWallet** via `libsecret`, com migração transparente de tokens antigos e fallback protegido em `0600` em ambientes headless):
 
 | Caminho | Conteúdo | Permissão |
 | :--- | :--- | :--- |
@@ -27,8 +27,8 @@ Todos os diretórios e arquivos sensíveis criados pelo Custódia recebem permis
 | `~/.config/custodia/contas/<email>/conta.json` | Metadados da conta conectada | `0600` |
 | `~/.config/custodia/contas/<email>/pastas-sincronizadas.json` | Mapeamentos de pastas sincronizadas da conta | `0600` |
 | `~/.local/share/custodia/tokens/` | Diretório do cofre local de tokens OAuth2 | `0700` |
-| `~/.local/share/custodia/tokens/*` | Tokens OAuth2 salvos (`refresh_token` / `access_token`) | `0600` |
-| `~/.local/share/custodia/custodia.db` | Banco SQLite local (estado de sync, hashes MD5/SHA256 e logs) | `0600` |
+| `~/.local/share/custodia/tokens/*` | Tokens OAuth2 criptografados em AES-256-GCM (`CUSTODIA_ENC_V1`) via `libsecret` | `0600` |
+| `~/.local/share/custodia/custodia.db` | Banco SQLite local (estado de sync, tokens delta, hashes MD5/SHA256 e logs) | `0600` |
 
 ---
 

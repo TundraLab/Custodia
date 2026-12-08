@@ -1,16 +1,20 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:services="using:TundraDrive.Desktop.Services"
              xmlns:vm="using:TundraDrive.Desktop.ViewModels"
+             x:Name="SettingsRoot"
              x:Class="TundraDrive.Desktop.Views.SettingsView"
-             x:DataType="vm:SettingsViewModel">
+             x:DataType="vm:SettingsViewModel"
+             DragDrop.AllowDrop="True">
 
   <!-- Settings tab organized into focused GNOME/M3 inset grouped lists -->
-  <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+  <ScrollViewer Background="Transparent"
+                DragDrop.AllowDrop="True"
+                HorizontalScrollBarVisibility="Disabled"
                 VerticalScrollBarVisibility="Auto"
                 AllowAutoHide="False">
-    <StackPanel Margin="24,24,24,32"
+    <StackPanel Margin="28,24,28,32"
                 Spacing="22"
-                MaxWidth="920"
                 HorizontalAlignment="Stretch"
                 VerticalAlignment="Top">
       <!-- Compact header toolbar -->
@@ -70,6 +74,10 @@
                   Classes.m3-seg-active="{Binding IsSyncTab}"
                   Content="{Binding Loc.SettingsTabSync}"
                   Command="{Binding SelectSyncTabCommand}" />
+          <Button Classes="m3-segmented"
+                  Classes.m3-seg-active="{Binding IsRemoteTab}"
+                  Content="{Binding Loc.SettingsTabRemote}"
+                  Command="{Binding SelectRemoteTabCommand}" />
           <Button Classes="m3-segmented"
                   Classes.m3-seg-active="{Binding IsApiTab}"
                   Content="{Binding Loc.SettingsTabApi}"
@@ -204,19 +212,159 @@
         </Border>
       </StackPanel>
 
-      <!-- 3. Notifications -->
+      <!-- 3. File Manager Integration (Nautilus & Dolphin) -->
+      <StackPanel Spacing="8">
+        <TextBlock Classes="m3-group-label" Margin="4,0,0,0" Text="{Binding Loc.FileManagerIntegrationSectionTitle}" />
+
+        <Border Classes="m3-grouped-list">
+          <StackPanel>
+            <Border Classes="m3-grouped-row">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <StackPanel Grid.Column="0" Spacing="4" VerticalAlignment="Center">
+                  <CheckBox IsChecked="{Binding VirtualDriveEnabled}"
+                            Content="{Binding Loc.VirtualDriveCheckbox}" />
+                  <TextBlock Classes="m3-meta" Margin="28,0,0,0" Text="{Binding Loc.VirtualDriveHint}" TextWrapping="Wrap" />
+                  <TextBlock Classes="m3-meta"
+                             Margin="28,2,0,0"
+                             FontSize="11.5"
+                             Foreground="{DynamicResource M3Primary}"
+                             IsVisible="{Binding VirtualDriveStatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                             Text="{Binding VirtualDriveStatusText}"
+                             TextWrapping="Wrap" />
+                </StackPanel>
+
+                <Button Grid.Column="1"
+                        Classes="m3-tonal m3-compact"
+                        VerticalAlignment="Center"
+                        IsEnabled="{Binding IsVirtualDriveMounted}"
+                        Content="{Binding Loc.OpenVirtualDriveButton}"
+                        Command="{Binding OpenVirtualDriveFolderCommand}" />
+              </Grid>
+            </Border>
+
+            <Border Classes="m3-divider" />
+
+            <Border Classes="m3-grouped-row">
+              <StackPanel Spacing="4">
+                <CheckBox IsChecked="{Binding NautilusIntegrationEnabled}"
+                          Content="{Binding Loc.NautilusIntegrationCheckbox}" />
+                <TextBlock Classes="m3-meta" Margin="28,0,0,0" Text="{Binding Loc.NautilusIntegrationHint}" TextWrapping="Wrap" />
+                <TextBlock Classes="m3-meta"
+                           Margin="28,2,0,0"
+                           FontSize="11.5"
+                           Foreground="{DynamicResource M3Primary}"
+                           IsVisible="{Binding NautilusIntegrationStatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           Text="{Binding NautilusIntegrationStatusText}"
+                           TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+
+            <Border Classes="m3-divider" />
+
+            <Border Classes="m3-grouped-row">
+              <StackPanel Spacing="4">
+                <CheckBox IsChecked="{Binding DolphinIntegrationEnabled}"
+                          Content="{Binding Loc.DolphinIntegrationCheckbox}" />
+                <TextBlock Classes="m3-meta" Margin="28,0,0,0" Text="{Binding Loc.DolphinIntegrationHint}" TextWrapping="Wrap" />
+                <TextBlock Classes="m3-meta"
+                           Margin="28,2,0,0"
+                           FontSize="11.5"
+                           Foreground="{DynamicResource M3Primary}"
+                           IsVisible="{Binding DolphinIntegrationStatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           Text="{Binding DolphinIntegrationStatusText}"
+                           TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+
+            <Border Classes="m3-divider" />
+
+            <Border Classes="m3-grouped-row">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <StackPanel Grid.Column="0" Spacing="4" VerticalAlignment="Center">
+                  <CheckBox IsChecked="{Binding FileManagerBookmarksEnabled}"
+                            Content="{Binding Loc.FileManagerBookmarksCheckbox}" />
+                  <TextBlock Classes="m3-meta" Margin="28,0,0,0" Text="{Binding Loc.FileManagerBookmarksHint}" TextWrapping="Wrap" />
+                  <TextBlock Classes="m3-meta"
+                             Margin="28,2,0,0"
+                             FontSize="11.5"
+                             Foreground="{DynamicResource M3Success}"
+                             IsVisible="{Binding HasFileManagerFeedback}"
+                             Text="{Binding FileManagerFeedbackText}"
+                             TextWrapping="Wrap" />
+                </StackPanel>
+
+                <Button Grid.Column="1"
+                        Classes="m3-tonal m3-compact"
+                        VerticalAlignment="Center"
+                        IsEnabled="{Binding !IsApplyingFileManagerIntegration}"
+                        Content="{Binding Loc.ReapplyIntegrationButton}"
+                        Command="{Binding ReapplyFileManagerIntegrationCommand}" />
+              </Grid>
+            </Border>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
+      <!-- 3B. Media & Playback -->
+      <StackPanel Spacing="8">
+        <TextBlock Classes="m3-group-label" Margin="4,0,0,0" Text="{Binding Loc.MediaPlaybackSectionTitle}" />
+
+        <Border Classes="m3-grouped-list">
+          <StackPanel>
+            <Border Classes="m3-grouped-row">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                  <TextBlock FontSize="13.5" FontWeight="Medium" Foreground="{DynamicResource M3OnSurface}" Text="{Binding Loc.DefaultVideoPlayerLabel}" TextWrapping="Wrap" />
+                  <TextBlock Classes="m3-meta" Text="{Binding Loc.DefaultVideoPlayerHint}" TextWrapping="Wrap" />
+                </StackPanel>
+                <ComboBox Grid.Column="1"
+                          Width="240"
+                          VerticalAlignment="Center"
+                          ItemsSource="{Binding VideoPlayerOptions}"
+                          SelectedIndex="{Binding SelectedVideoPlayerIndex}">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="services:VideoPlayerOption">
+                      <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </Grid>
+            </Border>
+
+            <Border Classes="m3-divider" IsVisible="{Binding IsCustomVideoPlayerSelected}" />
+
+            <Border Classes="m3-grouped-row" IsVisible="{Binding IsCustomVideoPlayerSelected}">
+              <StackPanel Spacing="6">
+                <TextBlock FontSize="13.5" FontWeight="Medium" Foreground="{DynamicResource M3OnSurface}" Text="{Binding Loc.CustomVideoPlayerLabel}" TextWrapping="Wrap" />
+                <TextBox Text="{Binding CustomVideoPlayerCommand}"
+                         Watermark="{Binding Loc.CustomVideoPlayerWatermark}" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
+      <!-- 4. Notifications -->
       <StackPanel Spacing="8">
         <TextBlock Classes="m3-group-label" Margin="4,0,0,0" Text="{Binding Loc.NotificationsSectionTitle}" />
 
         <Border Classes="m3-grouped-list">
           <StackPanel>
             <Border Classes="m3-grouped-row">
-              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                <CheckBox Grid.Column="0"
-                          IsChecked="{Binding NotificationsEnabled}"
-                          Content="{Binding Loc.NotificationsEnabledCheckbox}" />
-                <Button Grid.Column="1"
+              <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                  <TextBlock FontSize="13.5" FontWeight="Medium" Foreground="{DynamicResource M3OnSurface}" Text="{Binding Loc.NotificationModeLabel}" TextWrapping="Wrap" />
+                  <TextBlock Classes="m3-meta" Text="{Binding Loc.NotificationModeHint}" TextWrapping="Wrap" />
+                </StackPanel>
+                <ComboBox Grid.Column="1"
+                          Width="220"
+                          VerticalAlignment="Center"
+                          ItemsSource="{Binding NotificationModeOptions}"
+                          SelectedIndex="{Binding SelectedNotificationModeIndex}" />
+                <Button Grid.Column="2"
                         Classes="m3-tonal m3-compact"
+                        VerticalAlignment="Center"
+                        IsEnabled="{Binding NotificationsEnabled}"
                         Content="{Binding Loc.TestNotificationButton}"
                         Command="{Binding TestNotificationCommand}" />
               </Grid>
@@ -225,21 +373,17 @@
             <Border Classes="m3-divider" />
 
             <Border Classes="m3-grouped-row" IsEnabled="{Binding NotificationsEnabled}">
-              <StackPanel Spacing="8">
-                <CheckBox IsChecked="{Binding NotificationSoundEnabled}"
-                          Content="{Binding Loc.NotificationSoundCheckbox}" />
-                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="28,0,0,0" IsEnabled="{Binding NotificationSoundEnabled}">
-                  <TextBlock Grid.Column="0" FontSize="12.5" VerticalAlignment="Center" Classes="m3-meta" Text="{Binding Loc.NotificationSoundToneLabel}" />
-                  <ComboBox Grid.Column="1"
-                            Width="210"
-                            ItemsSource="{Binding NotificationSoundOptions}"
-                            SelectedIndex="{Binding SelectedNotificationSoundIndex}" />
-                  <Button Grid.Column="2"
-                          Classes="m3-outlined m3-compact"
-                          Content="{Binding Loc.PreviewSoundButton}"
-                          Command="{Binding PreviewNotificationSoundCommand}" />
-                </Grid>
-              </StackPanel>
+              <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsEnabled="{Binding NotificationSoundEnabled}">
+                <TextBlock Grid.Column="0" FontSize="13" VerticalAlignment="Center" Classes="m3-meta" Text="{Binding Loc.NotificationSoundToneLabel}" />
+                <ComboBox Grid.Column="1"
+                          Width="210"
+                          ItemsSource="{Binding NotificationSoundOptions}"
+                          SelectedIndex="{Binding SelectedNotificationSoundIndex}" />
+                <Button Grid.Column="2"
+                        Classes="m3-outlined m3-compact"
+                        Content="{Binding Loc.PreviewSoundButton}"
+                        Command="{Binding PreviewNotificationSoundCommand}" />
+              </Grid>
             </Border>
           </StackPanel>
         </Border>
@@ -282,7 +426,7 @@
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                   <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" IsEnabled="{Binding AutoMemoryCleanupEnabled}">
                     <TextBlock Classes="m3-meta" VerticalAlignment="Center" Text="{Binding Loc.MemoryCleanupIntervalLabel}" />
-                    <NumericUpDown Width="105"
+                    <NumericUpDown Width="112"
                                    Minimum="1"
                                    Maximum="60"
                                    Increment="1"
@@ -300,23 +444,23 @@
       </StackPanel>
       </StackPanel>
 
-      <!-- TAB 2: OAuth Credentials & Connected Accounts -->
-      <StackPanel Spacing="10" DragDrop.AllowDrop="True" IsVisible="{Binding IsAccountsTab}">
+      <!-- TAB 2: OAuth Credentials & Connected Accounts (streamlined UX) -->
+      <StackPanel Spacing="14"
+                  Background="Transparent"
+                  DragDrop.AllowDrop="True"
+                  IsVisible="{Binding IsAccountsTab}">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="4,0,0,0">
           <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-            <TextBlock Classes="m3-group-label" Text="{Binding Loc.CredentialsAccountsSectionTitle}" />
+            <TextBlock Classes="m3-group-label" Text="{Binding Loc.AccountsSectionHeader}" />
             <TextBlock Classes="m3-meta" FontSize="12" Text="{Binding Loc.CredentialsAccountsSubtitle}" TextWrapping="Wrap" />
           </StackPanel>
 
-          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-            <Button Classes="m3-outlined m3-compact"
-                    Content="{Binding Loc.OpenAccountsFolderButton}"
-                    Command="{Binding OpenAccountsRootFolderCommand}" />
-            <Button Classes="m3-filled m3-compact"
-                    Content="{Binding Loc.AddAccountShortButton}"
-                    IsEnabled="{Binding !IsCredentialsBusy}"
-                    Command="{Binding AddAccountFromSettingsCommand}" />
-          </StackPanel>
+          <Button Grid.Column="1"
+                  Classes="m3-filled"
+                  VerticalAlignment="Center"
+                  Content="{Binding ConnectAccountSettingsButtonText}"
+                  IsEnabled="{Binding !IsCredentialsBusy}"
+                  Command="{Binding AddAccountFromSettingsCommand}" />
         </Grid>
 
         <!-- Import / account feedback banner -->
@@ -333,6 +477,18 @@
                      Text="{Binding CredentialsFeedbackMessage}" />
         </Border>
 
+        <!-- Expired OAuth session alert banner -->
+        <Border Classes="m3-banner-error"
+                CornerRadius="12"
+                Padding="14,10"
+                IsVisible="{Binding HasExpiredAccountAlert}">
+          <TextBlock FontSize="12.5"
+                     FontWeight="Medium"
+                     Foreground="{DynamicResource M3OnErrorContainer}"
+                     TextWrapping="Wrap"
+                     Text="{Binding ExpiredAccountAlertText}" />
+        </Border>
+
         <!-- Auto-detected Downloads client_secret JSON banner -->
         <Border Classes="m3-banner-info"
                 CornerRadius="12"
@@ -341,7 +497,7 @@
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
             <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
               <TextBlock FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource M3OnSecondaryContainer}" Text="{Binding Loc.DetectedDownloadsTitle}" />
-              <TextBlock Classes="m3-meta" FontFamily="monospace" FontSize="11.5" Foreground="{DynamicResource M3OnSecondaryContainer}" Text="{Binding DetectedDownloadsSummary}" TextTrimming="CharacterEllipsis" />
+              <TextBlock Classes="m3-meta" FontSize="12" Foreground="{DynamicResource M3OnSecondaryContainer}" Text="{Binding DetectedDownloadsSummary}" TextTrimming="CharacterEllipsis" />
             </StackPanel>
             <Button Grid.Column="1"
                     Classes="m3-filled m3-compact"
@@ -349,19 +505,6 @@
                     IsEnabled="{Binding !IsCredentialsBusy}"
                     Content="{Binding Loc.UseDetectedJsonButton}"
                     Command="{Binding ImportDetectedDownloadsJsonCommand}" />
-          </Grid>
-        </Border>
-
-        <!-- Add-account method prompt -->
-        <Border Classes="m3-card-elevated"
-                CornerRadius="12"
-                Padding="14,10"
-                IsVisible="{Binding IsAddAccountPromptVisible}">
-          <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
-            <TextBlock Grid.Column="0" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource M3OnSurface}" VerticalAlignment="Center" Text="{Binding Loc.AddAccountPromptTitle}" />
-            <Button Grid.Column="1" Classes="m3-filled m3-compact" Content="{Binding Loc.AddAccountImportNewJson}" Command="{Binding ImportJsonAndAddAccountFromSettingsCommand}" />
-            <Button Grid.Column="2" Classes="m3-tonal m3-compact" Content="{Binding Loc.AddAccountUseCurrentJson}" Command="{Binding ContinueWithCurrentJsonFromSettingsCommand}" />
-            <Button Grid.Column="3" Classes="m3-text m3-icon" Content="✕" Command="{Binding CancelAddAccountPromptFromSettingsCommand}" />
           </Grid>
         </Border>
 
@@ -390,74 +533,179 @@
           </StackPanel>
         </Border>
 
-        <Border Classes="m3-grouped-list">
-          <StackPanel>
-            <!-- Global credentials.json row -->
-            <Border Classes="m3-grouped-row">
-              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                <Border Grid.Column="0"
-                        Width="38" Height="38"
-                        CornerRadius="12"
-                        Background="{DynamicResource M3SurfaceContainerHigh}"
-                        BorderThickness="0"
-                        VerticalAlignment="Center">
-                  <Image Width="20" Height="20"
-                         Source="{DynamicResource TundraShieldVaultDrawing}"
-                         Stretch="Uniform" />
-                </Border>
+        <!-- Step 1 -> Step 2: Drag-and-drop JSON Upload Card (validated before unlocking Connect) -->
+        <Border Classes="m3-card m3-pop-in"
+                Background="{DynamicResource M3SurfaceContainer}"
+                CornerRadius="18"
+                Padding="22,20"
+                IsVisible="{Binding ShowAccountDropZoneCard}"
+                DragDrop.AllowDrop="True">
+          <StackPanel Spacing="16">
+            <StackPanel Spacing="3">
+              <TextBlock FontSize="16"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource M3OnSurface}"
+                         Text="{Binding Loc.AddAccountCardTitle}" />
+              <TextBlock Classes="m3-meta"
+                         FontSize="12.5"
+                         Text="{Binding Loc.AddAccountCardSubtitle}"
+                         TextWrapping="Wrap" />
+            </StackPanel>
 
-                <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource M3OnSurface}" Text="{Binding Loc.CredentialsFileLabel}" />
-                    <Border Background="{DynamicResource M3WarningContainer}"
-                            CornerRadius="10"
-                            Padding="8,2"
-                            IsVisible="{Binding !HasCredentialsJson}">
-                      <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource M3OnWarningContainer}" Text="{Binding CredentialsStatusBadgeText}" />
-                    </Border>
+            <!-- Dashed clickable drop-zone area -->
+            <Grid x:Name="AccountDropZone" DragDrop.AllowDrop="True" Background="Transparent" MinHeight="170">
+              <Border CornerRadius="14"
+                      Background="{DynamicResource M3SurfaceContainerHigh}"
+                      Opacity="0.45"
+                      IsHitTestVisible="False" />
+              <Rectangle RadiusX="14"
+                         RadiusY="14"
+                         Stroke="{Binding DropZoneStrokeBrush}"
+                         StrokeThickness="1.8"
+                         StrokeDashArray="6,4"
+                         IsHitTestVisible="False" />
+
+              <Button x:Name="AccountDropZoneButton"
+                      DragDrop.AllowDrop="True"
+                      Background="Transparent"
+                      BorderThickness="0"
+                      CornerRadius="14"
+                      HorizontalAlignment="Stretch"
+                      VerticalAlignment="Stretch"
+                      HorizontalContentAlignment="Center"
+                      VerticalContentAlignment="Center"
+                      Padding="20,24"
+                      Cursor="Hand"
+                      IsEnabled="{Binding !IsCredentialsBusy}"
+                      Command="{Binding PickStagedAccountJsonCommand}">
+                <Grid IsHitTestVisible="False">
+                  <!-- State A: Empty drop zone -->
+                  <StackPanel Spacing="8"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center"
+                              IsVisible="{Binding !HasStagedAccountFile}">
+                    <PathIcon Width="34" Height="34"
+                              HorizontalAlignment="Center"
+                              Foreground="{DynamicResource M3Primary}"
+                              Data="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z" />
+                    <TextBlock FontSize="14"
+                               FontWeight="SemiBold"
+                               HorizontalAlignment="Center"
+                               Foreground="{DynamicResource M3OnSurface}"
+                               Text="{Binding Loc.DropZoneEmptyTitle}" />
+                    <TextBlock Classes="m3-meta"
+                               FontSize="12"
+                               HorizontalAlignment="Center"
+                               Text="{Binding Loc.DropZoneEmptyHint}" />
                   </StackPanel>
 
-                  <TextBlock Classes="m3-meta"
-                             FontSize="11.5"
-                             FontFamily="monospace"
-                             Foreground="{DynamicResource M3Primary}"
-                             IsVisible="{Binding HasCredentialsMetadata}"
-                             Text="{Binding CredentialsMetadataText}"
-                             TextTrimming="CharacterEllipsis" />
-                  <TextBlock Classes="m3-meta"
-                             FontSize="11.5"
-                             Text="{Binding Loc.CredentialsDragDropHint}"
-                             TextWrapping="Wrap" />
-                </StackPanel>
+                  <!-- State B: Valid Google OAuth JSON loaded with spring checkmark animation -->
+                  <StackPanel Spacing="8"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center"
+                              IsVisible="{Binding IsStagedAccountJsonValid}">
+                    <Border Classes="m3-success-badge"
+                            Width="44" Height="44"
+                            CornerRadius="22"
+                            HorizontalAlignment="Center"
+                            Background="{DynamicResource M3Success}">
+                      <PathIcon Width="22" Height="22"
+                                Foreground="{DynamicResource M3OnPrimary}"
+                                Data="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" />
+                    </Border>
+                    <TextBlock FontSize="14"
+                               FontWeight="SemiBold"
+                               HorizontalAlignment="Center"
+                               Foreground="{DynamicResource M3OnSurface}"
+                               Text="{Binding StagedAccountFileName}" />
+                    <TextBlock Classes="m3-meta"
+                               FontSize="12"
+                               HorizontalAlignment="Center"
+                               Text="{Binding StagedAccountFileSize}" />
+                    <TextBlock FontSize="12.5"
+                               FontWeight="Medium"
+                               HorizontalAlignment="Center"
+                               Foreground="{DynamicResource M3Success}"
+                               Text="{Binding StagedAccountValidationMessage}" />
+                  </StackPanel>
 
-                <WrapPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                  <Button Classes="m3-outlined m3-compact"
-                          Margin="0,0,6,4"
-                          Content="{Binding Loc.OpenLocalFolderMenu}"
-                          Command="{Binding OpenCredentialsFolderCommand}" />
-                  <Button Classes="m3-tonal m3-compact"
-                          Margin="0,0,6,4"
-                          Content="{Binding Loc.ImportCredentialsButton}"
-                          IsEnabled="{Binding !IsCredentialsBusy}"
-                          Command="{Binding ImportCredentialsJsonCommand}" />
-                  <Button Classes="m3-danger-outlined m3-compact"
-                          Margin="0,0,0,4"
-                          Content="{Binding Loc.RevokeJsonOnlyButton}"
-                          IsEnabled="{Binding CanRevokeCredentialsJson}"
-                          Command="{Binding RevokeCredentialsJsonCommand}" />
-                </WrapPanel>
+                  <!-- State C: Invalid / random file rejected -->
+                  <StackPanel Spacing="8"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center"
+                              IsVisible="{Binding IsStagedAccountJsonError}">
+                    <Border Classes="m3-success-badge"
+                            Width="44" Height="44"
+                            CornerRadius="22"
+                            HorizontalAlignment="Center"
+                            Background="{DynamicResource M3ErrorContainer}">
+                      <PathIcon Width="22" Height="22"
+                                Foreground="{DynamicResource M3Error}"
+                                Data="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z" />
+                    </Border>
+                    <TextBlock FontSize="14"
+                               FontWeight="SemiBold"
+                               HorizontalAlignment="Center"
+                               Foreground="{DynamicResource M3OnSurface}"
+                               Text="{Binding StagedAccountFileName}" />
+                    <TextBlock FontSize="12.5"
+                               FontWeight="Medium"
+                               HorizontalAlignment="Center"
+                               TextAlignment="Center"
+                               MaxWidth="460"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource M3Error}"
+                               Text="{Binding StagedAccountValidationMessage}" />
+                  </StackPanel>
+                </Grid>
+              </Button>
+            </Grid>
+
+            <!-- Action buttons: Cancel/Choose JSON + Optional current JSON + Connect -->
+            <StackPanel Spacing="8">
+              <Button Classes="m3-tonal"
+                      HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center"
+                      IsVisible="{Binding CanConnectWithCurrentJsonInDropZone}"
+                      Content="{Binding Loc.DropZoneUseCurrentJsonButton}"
+                      Command="{Binding ContinueWithCurrentJsonFromSettingsCommand}" />
+
+              <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                <Button Grid.Column="0"
+                        Classes="m3-outlined"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        IsVisible="{Binding HasConnectedAccounts}"
+                        Content="{Binding Loc.CancelButton}"
+                        Command="{Binding CancelAddAccountDropZoneCommand}" />
+                <Button Grid.Column="0"
+                        Classes="m3-outlined"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        IsVisible="{Binding !HasConnectedAccounts}"
+                        Content="{Binding Loc.CredentialsSelectJsonButton}"
+                        Command="{Binding PickStagedAccountJsonCommand}" />
+                <Button Grid.Column="1"
+                        Classes="m3-filled"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        IsEnabled="{Binding CanConnectStagedAccount}"
+                        Content="{Binding Loc.DropZoneConnectButton}"
+                        Command="{Binding ConnectStagedAccountCommand}" />
               </Grid>
-            </Border>
+            </StackPanel>
+          </StackPanel>
+        </Border>
 
-            <!-- Empty connected accounts hint -->
+        <!-- Step 2: Connected Google Accounts list -->
+        <Border Classes="m3-grouped-list">
+          <StackPanel>
             <StackPanel IsVisible="{Binding !HasConnectedAccounts}">
-              <Border Classes="m3-divider" />
               <Border Classes="m3-grouped-row">
-                <TextBlock Classes="m3-meta" Text="{Binding Loc.ConnectedAccountsEmptyHint}" />
+                <TextBlock Classes="m3-meta" Text="{Binding Loc.ConnectedAccountsEmptyHint}" TextWrapping="Wrap" />
               </Border>
             </StackPanel>
 
-            <!-- Connected accounts list -->
             <ItemsControl ItemsSource="{Binding ConnectedAccounts}" IsVisible="{Binding HasConnectedAccounts}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
@@ -467,73 +715,67 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:SettingsAccountItemViewModel">
                   <StackPanel>
-                    <Border Classes="m3-divider" />
                     <Border Classes="m3-grouped-row">
                       <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                        <Grid Grid.Column="0" Width="38" Height="38" VerticalAlignment="Center">
-                          <Ellipse Width="38" Height="38" Fill="{DynamicResource M3SecondaryContainer}" IsVisible="{Binding !HasAvatar}" />
-                          <PathIcon Width="16" Height="16"
+                        <Grid Grid.Column="0" Width="40" Height="40" VerticalAlignment="Center">
+                          <Ellipse Width="40" Height="40" Fill="{DynamicResource M3SurfaceContainerHigh}" IsVisible="{Binding !HasAvatar}" />
+                          <PathIcon Width="18" Height="18"
                                     Foreground="{DynamicResource M3Primary}"
                                     IsVisible="{Binding !HasAvatar}"
                                     Data="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
-                          <Ellipse Width="38" Height="38" Stroke="{DynamicResource M3OutlineVariant}" StrokeThickness="1" IsVisible="{Binding HasAvatar}">
+                          <Ellipse Width="40" Height="40" Stroke="{DynamicResource M3OutlineVariant}" StrokeThickness="1" IsVisible="{Binding HasAvatar}">
                             <Ellipse.Fill>
                               <ImageBrush Source="{Binding AvatarBitmap}" Stretch="UniformToFill" AlignmentX="Center" AlignmentY="Center" />
                             </Ellipse.Fill>
                           </Ellipse>
                         </Grid>
 
-                        <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                          <StackPanel Orientation="Horizontal" Spacing="8">
-                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource M3OnSurface}" Text="{Binding DisplayName}" />
-                            <Border CornerRadius="10" Padding="8,2" Background="{Binding JsonBadgeBgBrush}">
-                              <TextBlock FontSize="10.5" FontWeight="SemiBold" Foreground="{Binding JsonBadgeFgBrush}" Text="{Binding JsonBadgeText}" />
-                            </Border>
-                            <StackPanel Orientation="Horizontal"
-                                        Spacing="4"
-                                        VerticalAlignment="Center"
-                                        IsVisible="{Binding IsActive}">
-                              <PathIcon Width="12" Height="12"
-                                        Foreground="{DynamicResource M3Success}"
-                                        Data="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" />
-                              <TextBlock FontSize="11.5"
-                                         FontWeight="SemiBold"
-                                         Foreground="{DynamicResource M3Success}"
-                                         VerticalAlignment="Center"
-                                         Text="{Binding ActiveBadgeText}" />
-                            </StackPanel>
-                          </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                          <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource M3OnSurface}" Text="{Binding DisplayName}" />
                           <TextBlock Classes="m3-meta" FontSize="12" Text="{Binding EmailAddress}" />
                           <TextBlock Classes="m3-meta" FontSize="11.5" Text="{Binding QuotaSummary}" />
-                          <TextBlock Classes="m3-meta" FontSize="11" FontFamily="monospace" Text="{Binding JsonDetailText}" TextTrimming="CharacterEllipsis" />
-                          <TextBlock Classes="m3-meta" FontSize="10.5" FontFamily="monospace" Text="{Binding AccountFolderDisplay}" TextTrimming="CharacterEllipsis" />
+                          <TextBlock FontSize="11.5"
+                                     FontWeight="Medium"
+                                     Foreground="{DynamicResource M3Error}"
+                                     IsVisible="{Binding IsSessionExpired}"
+                                     Text="{Binding ExpiredBadgeText}" />
                         </StackPanel>
 
-                        <WrapPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                           <Button Classes="m3-tonal m3-compact"
-                                  Margin="0,0,6,4"
                                   IsVisible="{Binding CanSwitch}"
                                   Content="{Binding SwitchButtonText}"
                                   Command="{Binding SwitchCommand}" />
-                          <Button Classes="m3-outlined m3-compact"
-                                  Margin="0,0,6,4"
+                          <Button Classes="m3-filled m3-compact"
+                                  IsVisible="{Binding IsSessionExpired}"
                                   Content="{Binding ReconnectButtonText}"
                                   Command="{Binding ReconnectCommand}" />
                           <Button Classes="m3-outlined m3-compact"
-                                  Margin="0,0,6,4"
                                   Content="{Binding ReplaceJsonButtonText}"
                                   Command="{Binding ReplaceJsonCommand}" />
-                          <Button Classes="m3-outlined m3-compact"
-                                  Margin="0,0,6,4"
-                                  Content="{Binding OpenFolderButtonText}"
-                                  Command="{Binding OpenFolderCommand}" />
                           <Button Classes="m3-danger-outlined m3-compact"
-                                  Margin="0,0,0,4"
                                   Content="{Binding RevokeButtonText}"
                                   Command="{Binding RevokeCommand}" />
-                        </WrapPanel>
+                          <Button Classes="m3-text m3-icon"
+                                  ToolTip.Tip="{Binding Loc.MoreActionsTooltip}">
+                            <PathIcon Width="14" Height="14"
+                                      Foreground="{DynamicResource M3OnSurfaceVariant}"
+                                      Data="{StaticResource TundraMoreVerticalGeometry}" />
+                            <Button.Flyout>
+                              <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuItem Header="{Binding ReconnectButtonText}"
+                                          Command="{Binding ReconnectCommand}" />
+                                <MenuItem Header="{Binding ReplaceJsonButtonText}"
+                                          Command="{Binding ReplaceJsonCommand}" />
+                                <MenuItem Header="{Binding OpenFolderButtonText}"
+                                          Command="{Binding OpenFolderCommand}" />
+                              </MenuFlyout>
+                            </Button.Flyout>
+                          </Button>
+                        </StackPanel>
                       </Grid>
                     </Border>
+                    <Border Classes="m3-divider" />
                   </StackPanel>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
@@ -542,155 +784,594 @@
         </Border>
       </StackPanel>
 
-      <!-- TAB 3: Sync Engine -->
-      <StackPanel Spacing="8" IsVisible="{Binding IsSyncTab}">
-        <TextBlock Classes="m3-group-label" Margin="4,0,0,0" Text="{Binding Loc.SyncEngineSectionTitle}" />
+      <!-- TAB 3: Sync Engine (organized into focused GNOME/M3 groups) -->
+      <StackPanel Spacing="22" IsVisible="{Binding IsSyncTab}">
+        <!-- Group 1: Schedule & live watching -->
+        <StackPanel Spacing="8">
+          <TextBlock Classes="m3-group-label" Margin="4,0,0,0" Text="{Binding Loc.SyncEngineSectionTitle}" />
 
-        <Border Classes="m3-grouped-list">
-          <StackPanel>
-            <Border Classes="m3-grouped-row">
-              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                  <TextBlock FontSize="13.5" FontWeight="Medium" Foreground="{DynamicResource M3OnSurface}" Text="{Binding Loc.SyncIntervalLabel}" TextWrapping="Wrap" />
-                  <TextBlock Classes="m3-meta" Text="{Binding Loc.SyncIntervalHint}" TextWrapping="Wrap" />
-                </StackPanel>
-                <NumericUpDown Grid.Column="1"
-                               Width="150"
-                               Minimum="30"
-                               Maximum="86400"
-                               Increment="30"
-                               Value="{Binding SyncIntervalSeconds}" />
-              </Grid>
-            </Border>
+          <Border Classes="m3-grouped-list">
+            <StackPanel>
+              <Border Classes="m3-grouped-row">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                  <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                    <TextBlock FontSize="13.5" FontWeight="Medium" Foreground="{DynamicResource M3OnSurface}" Text="{Binding Loc.SyncIntervalLabel}" TextWrapping="Wrap" />
+                    <TextBlock Classes="m3-meta" Text="{Binding Loc.SyncIntervalHint}" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <NumericUpDown Grid.Column="1"
+                                 Width="148"
+                                 VerticalAlignment="Center"
+                                 Minimum="30"
+                                 Maximum="86400"
+                                 Increment="30"
+                                 Value="{Binding SyncIntervalSeconds}" />
+                </Grid>
+              </Border>
 
-            <Border Classes="m3-divider" />
+              <Border Classes="m3-divider" />
 
-            <Border Classes="m3-grouped-row">
-              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                  <TextBlock FontSize="13.5" FontWeight="Medium" Foreground="{DynamicResource M3OnSurface}" Text="{Binding Loc.ConflictPolicyLabel}" TextWrapping="Wrap" />
-                  <TextBlock Classes="m3-meta" Text="{Binding Loc.ConflictPolicyHint}" TextWrapping="Wrap" />
-                </StackPanel>
-                <ComboBox Grid.Column="1"
-                          Width="260"
-                          ItemsSource="{Binding ConflictPolicies}"
-                          SelectedIndex="{Binding SelectedConflictPolicyIndex}" />
-              </Grid>
-            </Border>
+              <Border Classes="m3-grouped-row">
+                <CheckBox IsChecked="{Binding WatchLocalChanges}"
+                          Content="{Binding Loc.WatchLocalChangesCheckbox}" />
+              </Border>
+            </StackPanel>
+          </Border>
+        </StackPanel>
 
-            <Border Classes="m3-divider" />
+        <!-- Group 2: Concurrency & bandwidth -->
+        <StackPanel Spacing="8">
+          <TextBlock Classes="m3-group-label" Margin="4,0,0,0" Text="{Binding Loc.SyncPerformanceGroupTitle}" />
 
-            <Border Classes="m3-grouped-row">
-              <CheckBox IsChecked="{Binding WatchLocalChanges}"
-                        Content="{Binding Loc.WatchLocalChangesCheckbox}" />
-            </Border>
+          <Border Classes="m3-grouped-list">
+            <StackPanel>
+              <Border Classes="m3-grouped-row">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                  <StackPanel Grid.Column="0" Spacing="4" VerticalAlignment="Center">
+                    <CheckBox IsChecked="{Binding LimitConcurrentTransfers}"
+                              Content="{Binding Loc.LimitConcurrentTransfersCheckbox}" />
+                    <TextBlock Classes="m3-meta"
+                               Margin="28,0,0,0"
+                               Text="{Binding Loc.LimitConcurrentTransfersHint}"
+                               TextWrapping="Wrap" />
+                  </StackPanel>
 
-            <Border Classes="m3-divider" />
+                  <StackPanel Grid.Column="1"
+                              Orientation="Horizontal"
+                              Spacing="10"
+                              VerticalAlignment="Center"
+                              IsEnabled="{Binding LimitConcurrentTransfers}">
+                    <TextBlock Classes="m3-meta"
+                               VerticalAlignment="Center"
+                               Text="{Binding Loc.MaxConcurrentTransfersLabel}" />
+                    <NumericUpDown Width="116"
+                                   Minimum="1"
+                                   Maximum="6"
+                                   Increment="1"
+                                   Value="{Binding MaxConcurrentTransfers}" />
+                  </StackPanel>
+                </Grid>
+              </Border>
 
-            <Border Classes="m3-grouped-row">
-              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                <StackPanel Grid.Column="0" Spacing="4" VerticalAlignment="Center">
-                  <CheckBox IsChecked="{Binding LimitConcurrentTransfers}"
-                            Content="{Binding Loc.LimitConcurrentTransfersCheckbox}" />
+              <Border Classes="m3-divider" />
+
+              <Border Classes="m3-grouped-row">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                  <StackPanel Grid.Column="0" Spacing="4" VerticalAlignment="Center">
+                    <CheckBox IsChecked="{Binding LimitTransferBandwidth}"
+                              Content="{Binding Loc.LimitBandwidthCheckbox}" />
+                    <TextBlock Classes="m3-meta"
+                               Margin="28,0,0,0"
+                               Text="{Binding Loc.LimitBandwidthHint}"
+                               TextWrapping="Wrap" />
+                  </StackPanel>
+
+                  <StackPanel Grid.Column="1"
+                              Orientation="Horizontal"
+                              Spacing="10"
+                              VerticalAlignment="Center"
+                              IsEnabled="{Binding LimitTransferBandwidth}">
+                    <TextBlock Classes="m3-meta"
+                               VerticalAlignment="Center"
+                               Text="{Binding Loc.MaxBandwidthKbpsLabel}" />
+                    <NumericUpDown Width="136"
+                                   Minimum="64"
+                                   Maximum="102400"
+                                   Increment="256"
+                                   Value="{Binding MaxTransferBandwidthKbps}" />
+                    <TextBlock Classes="m3-meta"
+                               FontSize="12"
+                               MinWidth="68"
+                               VerticalAlignment="Center"
+                               Text="{Binding BandwidthSummaryDisplay}" />
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <!-- Group 3: Conflict policy & ignore rules -->
+        <StackPanel Spacing="8">
+          <TextBlock Classes="m3-group-label" Margin="4,0,0,0" Text="{Binding Loc.SyncRulesGroupTitle}" />
+
+          <Border Classes="m3-grouped-list">
+            <StackPanel>
+              <Border Classes="m3-grouped-row">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                  <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                    <TextBlock FontSize="13.5" FontWeight="Medium" Foreground="{DynamicResource M3OnSurface}" Text="{Binding Loc.ConflictPolicyLabel}" TextWrapping="Wrap" />
+                    <TextBlock Classes="m3-meta" Text="{Binding Loc.ConflictPolicyHint}" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <ComboBox Grid.Column="1"
+                            Width="260"
+                            VerticalAlignment="Center"
+                            ItemsSource="{Binding ConflictPolicies}"
+                            SelectedIndex="{Binding SelectedConflictPolicyIndex}" />
+                </Grid>
+              </Border>
+
+              <Border Classes="m3-divider" />
+
+              <Border Classes="m3-grouped-row">
+                <StackPanel Spacing="12">
+                  <StackPanel Spacing="2">
+                    <TextBlock FontSize="13.5" FontWeight="Medium" Foreground="{DynamicResource M3OnSurface}" Text="{Binding Loc.IgnorePatternsLabel}" />
+                    <TextBlock Classes="m3-meta" Text="{Binding Loc.IgnorePatternsHint}" TextWrapping="Wrap" />
+                  </StackPanel>
+
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                    <TextBox x:Name="NewIgnorePatternTextBox"
+                             Grid.Column="0"
+                             MinHeight="38"
+                             Height="38"
+                             FontFamily="monospace"
+                             FontSize="12.5"
+                             Padding="12,0"
+                             VerticalContentAlignment="Center"
+                             Watermark="{Binding Loc.IgnorePatternInputPlaceholder}"
+                             Text="{Binding NewIgnorePatternText}" />
+                    <Button Grid.Column="1"
+                            Classes="m3-filled m3-compact"
+                            Width="38"
+                            Height="38"
+                            MinWidth="38"
+                            MinHeight="38"
+                            Padding="0"
+                            CornerRadius="19"
+                            ToolTip.Tip="{Binding Loc.IgnorePatternAddTooltip}"
+                            Command="{Binding AddIgnorePatternCommand}">
+                      <PathIcon Width="16" Height="16"
+                                Foreground="{DynamicResource M3OnPrimary}"
+                                Data="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" />
+                    </Button>
+                  </Grid>
+
+                  <ItemsControl ItemsSource="{Binding IgnorePatternItems}"
+                                IsVisible="{Binding HasIgnorePatterns}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <Border Background="{DynamicResource M3ErrorContainer}"
+                                BorderBrush="{DynamicResource M3ErrorAccent}"
+                                BorderThickness="1"
+                                CornerRadius="10"
+                                Padding="10,6"
+                                Margin="0,0,8,8">
+                          <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                            <PathIcon Width="12" Height="12"
+                                      Foreground="{DynamicResource M3Error}"
+                                      Data="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8 0-1.85.63-3.55 1.69-4.9L16.9 18.31C15.55 19.37 13.85 20 12 20zm6.31-3.1L7.1 5.69C8.45 4.63 10.15 4 12 4c4.42 0 8 3.58 8 8 0 1.85-.63 3.55-1.69 4.9z" />
+                            <TextBlock FontFamily="monospace"
+                                       FontSize="12"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource M3Error}"
+                                       VerticalAlignment="Center"
+                                       Text="{Binding}" />
+                            <Button Background="Transparent"
+                                    BorderThickness="0"
+                                    Padding="2"
+                                    MinWidth="20"
+                                    MinHeight="20"
+                                    CornerRadius="10"
+                                    Cursor="Hand"
+                                    VerticalAlignment="Center"
+                                    ToolTip.Tip="{Binding $parent[UserControl].((vm:SettingsViewModel)DataContext).Loc.IgnorePatternRemoveTooltip}"
+                                    Command="{Binding $parent[UserControl].((vm:SettingsViewModel)DataContext).RemoveIgnorePatternCommand}"
+                                    CommandParameter="{Binding}">
+                              <PathIcon Width="10" Height="10"
+                                        Foreground="{DynamicResource M3OnErrorContainer}"
+                                        Data="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
+                            </Button>
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+
                   <TextBlock Classes="m3-meta"
-                             Margin="28,0,0,0"
-                             Text="{Binding Loc.LimitConcurrentTransfersHint}"
+                             FontSize="12"
+                             IsVisible="{Binding !HasIgnorePatterns}"
+                             Text="{Binding Loc.IgnorePatternsEmptyHint}"
                              TextWrapping="Wrap" />
                 </StackPanel>
-
-                <StackPanel Grid.Column="1"
-                            Orientation="Horizontal"
-                            Spacing="8"
-                            VerticalAlignment="Center"
-                            IsEnabled="{Binding LimitConcurrentTransfers}">
-                  <TextBlock Classes="m3-meta"
-                             VerticalAlignment="Center"
-                             Text="{Binding Loc.MaxConcurrentTransfersLabel}" />
-                  <NumericUpDown Width="110"
-                                 Minimum="1"
-                                 Maximum="6"
-                                 Increment="1"
-                                 Value="{Binding MaxConcurrentTransfers}" />
-                </StackPanel>
-              </Grid>
-            </Border>
-
-            <Border Classes="m3-divider" />
-
-            <Border Classes="m3-grouped-row">
-              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                <StackPanel Grid.Column="0" Spacing="4" VerticalAlignment="Center">
-                  <CheckBox IsChecked="{Binding LimitTransferBandwidth}"
-                            Content="{Binding Loc.LimitBandwidthCheckbox}" />
-                  <TextBlock Classes="m3-meta"
-                             Margin="28,0,0,0"
-                             Text="{Binding Loc.LimitBandwidthHint}"
-                             TextWrapping="Wrap" />
-                </StackPanel>
-
-                <StackPanel Grid.Column="1"
-                            Orientation="Horizontal"
-                            Spacing="8"
-                            VerticalAlignment="Center"
-                            IsEnabled="{Binding LimitTransferBandwidth}">
-                  <TextBlock Classes="m3-meta"
-                             VerticalAlignment="Center"
-                             Text="{Binding Loc.MaxBandwidthKbpsLabel}" />
-                  <NumericUpDown Width="130"
-                                 Minimum="64"
-                                 Maximum="102400"
-                                 Increment="256"
-                                 Value="{Binding MaxTransferBandwidthKbps}" />
-                  <TextBlock Classes="m3-meta"
-                             FontSize="11.5"
-                             VerticalAlignment="Center"
-                             Text="{Binding BandwidthSummaryDisplay}" />
-                </StackPanel>
-              </Grid>
-            </Border>
-
-            <Border Classes="m3-divider" />
-
-            <Border Classes="m3-grouped-row">
-              <StackPanel Spacing="8">
-                <TextBlock FontSize="13.5" FontWeight="Medium" Foreground="{DynamicResource M3OnSurface}" Text="{Binding Loc.IgnorePatternsLabel}" />
-                <TextBox AcceptsReturn="True"
-                         Height="110"
-                         FontFamily="monospace"
-                         FontSize="12"
-                         Padding="12,10"
-                         Text="{Binding IgnorePatternsText}" />
-              </StackPanel>
-            </Border>
-          </StackPanel>
-        </Border>
+              </Border>
+            </StackPanel>
+          </Border>
+        </StackPanel>
       </StackPanel>
 
-      <!-- TAB 4: Local REST API -->
-      <StackPanel Spacing="8" IsVisible="{Binding IsApiTab}">
-        <TextBlock Classes="m3-group-label" Margin="4,0,0,0" Text="{Binding Loc.LocalApiSectionTitle}" />
+      <!-- TAB 4: Mobile Remote Access (Human UX & Smooth Collapsible Privacy Card) -->
+      <StackPanel Spacing="18" IsVisible="{Binding IsRemoteTab}">
+        <!-- Clean M3 Collapsible Privacy Card -->
+        <Border Classes="m3-grouped-list" ClipToBounds="True">
+          <StackPanel>
+            <Button Classes="m3-card-toggle"
+                    Command="{Binding TogglePrivacyDetailsCommand}">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                <Border Grid.Column="0"
+                        Width="36"
+                        Height="36"
+                        CornerRadius="10"
+                        Background="{DynamicResource M3SurfaceContainerHigh}"
+                        VerticalAlignment="Center">
+                  <PathIcon Width="16" Height="16"
+                            Foreground="{DynamicResource M3Primary}"
+                            Data="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z" />
+                </Border>
 
+                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                  <TextBlock FontSize="13.5"
+                             FontWeight="SemiBold"
+                             Foreground="{DynamicResource M3OnSurface}"
+                             Text="{Binding Loc.RemotePrivacyBannerTitle}" />
+                  <TextBlock Classes="m3-meta"
+                             FontSize="12"
+                             Text="{Binding Loc.RemotePrivacyToggleSubtitle}" />
+                </StackPanel>
+
+                <PathIcon Grid.Column="2"
+                          Width="14"
+                          Height="14"
+                          VerticalAlignment="Center"
+                          Foreground="{DynamicResource M3OnSurfaceVariant}"
+                          Classes="m3-chevron"
+                          Classes.open="{Binding IsPrivacyDetailsExpanded}"
+                          Data="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z" />
+              </Grid>
+            </Button>
+
+            <StackPanel IsVisible="{Binding IsPrivacyDetailsExpanded}">
+              <Border Classes="m3-divider-full" />
+              <Grid ColumnDefinitions="*,*" ColumnSpacing="12" Margin="16,14,16,16">
+                <Border Grid.Column="0" Classes="m3-card-inset" Padding="14,12">
+                  <StackPanel Spacing="6">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <PathIcon Width="15" Height="15"
+                                Foreground="{DynamicResource M3Primary}"
+                                Data="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z" />
+                      <TextBlock FontSize="12.5"
+                                 FontWeight="SemiBold"
+                                 Foreground="{DynamicResource M3Primary}"
+                                 Text="{Binding Loc.RemotePrivacyGoesTitle}"
+                                 TextWrapping="Wrap" />
+                    </StackPanel>
+                    <TextBlock Classes="m3-meta"
+                               FontSize="12"
+                               Text="{Binding Loc.RemotePrivacyGoesDesc}"
+                               TextWrapping="Wrap" />
+                  </StackPanel>
+                </Border>
+
+                <Border Grid.Column="1" Classes="m3-card-inset" Padding="14,12">
+                  <StackPanel Spacing="6">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <PathIcon Width="15" Height="15"
+                                Foreground="{DynamicResource M3Success}"
+                                Data="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z" />
+                      <TextBlock FontSize="12.5"
+                                 FontWeight="SemiBold"
+                                 Foreground="{DynamicResource M3Success}"
+                                 Text="{Binding Loc.RemotePrivacyNeverTitle}"
+                                 TextWrapping="Wrap" />
+                    </StackPanel>
+                    <TextBlock Classes="m3-meta"
+                               FontSize="12"
+                               Text="{Binding Loc.RemotePrivacyNeverDesc}"
+                               TextWrapping="Wrap" />
+                  </StackPanel>
+                </Border>
+              </Grid>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- Computer setup card -->
         <Border Classes="m3-grouped-list">
           <StackPanel>
             <Border Classes="m3-grouped-row">
-              <CheckBox IsChecked="{Binding EmbeddedApiEnabled}"
-                        Content="{Binding Loc.EnableLocalApiCheckbox}" />
+              <StackPanel Spacing="4">
+                <CheckBox IsChecked="{Binding RemoteControlEnabled}"
+                          Content="{Binding Loc.EnableRemoteControlCheckbox}" />
+                <TextBlock Classes="m3-meta"
+                           Margin="28,0,0,0"
+                           Text="{Binding Loc.EnableRemoteControlHint}"
+                           TextWrapping="Wrap" />
+              </StackPanel>
             </Border>
 
-            <Border Classes="m3-divider" />
+            <StackPanel IsVisible="{Binding RemoteControlEnabled}">
+              <Border Classes="m3-divider" />
 
+              <Border Classes="m3-grouped-row">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                  <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                    <TextBlock FontSize="13.5" FontWeight="Medium" Foreground="{DynamicResource M3OnSurface}" Text="{Binding Loc.RemoteHostNameLabel}" TextWrapping="Wrap" />
+                    <TextBlock Classes="m3-meta" Text="{Binding Loc.RemoteHostNameHint}" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <TextBox Grid.Column="1"
+                           Width="280"
+                           VerticalAlignment="Center"
+                           Text="{Binding RemoteHostName}"
+                           Watermark="{Binding DefaultHostNameWatermark}" />
+                </Grid>
+              </Border>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- Clean pairing & connected phones card -->
+        <Border Classes="m3-grouped-list" IsVisible="{Binding RemoteControlEnabled}">
+          <StackPanel>
             <Border Classes="m3-grouped-row">
-              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                  <TextBlock FontSize="13.5" FontWeight="Medium" Foreground="{DynamicResource M3OnSurface}" Text="{Binding Loc.LocalApiPortLabel}" TextWrapping="Wrap" />
-                  <TextBlock Classes="m3-meta" Text="{Binding Loc.LocalApiPortHint}" TextWrapping="Wrap" />
+              <StackPanel Spacing="16">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                  <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                    <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource M3OnSurface}" Text="{Binding Loc.RemoteStep2Label}" />
+                    <TextBlock Classes="m3-subtitle" FontSize="12.5" Text="{Binding RemoteConnectionStatusText}" TextWrapping="Wrap" />
+                  </StackPanel>
+
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Button Classes="m3-filled m3-compact"
+                            IsEnabled="{Binding CanGeneratePairingQr}"
+                            Content="{Binding Loc.GeneratePairingQrButton}"
+                            Command="{Binding GeneratePairingQrCommand}" />
+                    <Button Classes="m3-tonal m3-compact"
+                            IsVisible="{Binding HasActivePairingUri}"
+                            Content="{Binding Loc.CopyPairingUriButton}"
+                            Command="{Binding CopyPairingUriCommand}" />
+                  </StackPanel>
+                </Grid>
+
+                <!-- State 3: Connected celebration animation after 2FA completion -->
+                <Border Classes="m3-success-celebrate"
+                        CornerRadius="16"
+                        Padding="20,18"
+                        Background="{DynamicResource M3SuccessContainer}"
+                        IsVisible="{Binding IsPairingSuccessBannerVisible}">
+                  <StackPanel Orientation="Horizontal" Spacing="16" HorizontalAlignment="Center">
+                    <Border Classes="m3-success-badge"
+                            Width="44" Height="44"
+                            CornerRadius="22"
+                            Background="{DynamicResource M3Success}"
+                            VerticalAlignment="Center">
+                      <PathIcon Width="22" Height="22"
+                                Foreground="{DynamicResource M3OnPrimary}"
+                                Data="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" />
+                    </Border>
+                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                      <TextBlock FontSize="15"
+                                 FontWeight="SemiBold"
+                                 Foreground="{DynamicResource M3Success}"
+                                 Text="{Binding PairingSuccessBannerText}" />
+                      <TextBlock Classes="m3-meta"
+                                 FontSize="12"
+                                 Text="{Binding Loc.PhoneLinkSubtitle}" />
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+
+                <!-- State 1: Circular QR code + Expand button + expiration time -->
+                <StackPanel Spacing="10"
+                            HorizontalAlignment="Center"
+                            IsVisible="{Binding IsQrStageVisible}">
+                  <Button Background="Transparent"
+                          BorderThickness="0"
+                          Padding="0"
+                          CornerRadius="128"
+                          Cursor="Hand"
+                          HorizontalAlignment="Center"
+                          Command="{Binding OpenQrZoomCommand}">
+                    <Border CornerRadius="128"
+                            Padding="6"
+                            Background="{DynamicResource M3SurfaceContainerHigh}">
+                      <Image Width="228"
+                             Height="228"
+                             Stretch="Uniform"
+                             Source="{Binding PairingQrBitmap}" />
+                    </Border>
+                  </Button>
+
+                  <Button Classes="m3-tonal m3-compact"
+                          HorizontalAlignment="Center"
+                          Content="{Binding Loc.ExpandQrButton}"
+                          Command="{Binding OpenQrZoomCommand}" />
+
+                  <TextBlock Classes="m3-meta"
+                             HorizontalAlignment="Center"
+                             FontSize="12.5"
+                             Text="{Binding PairingQrHintText}" />
                 </StackPanel>
-                <NumericUpDown Grid.Column="1"
-                               Width="150"
-                               Minimum="1024"
-                               Maximum="65535"
-                               Value="{Binding EmbeddedApiPort}" />
-              </Grid>
+
+                <!-- State 1.8: Expired & revoked QR overlay with Retry symbol -->
+                <StackPanel Spacing="12"
+                            HorizontalAlignment="Center"
+                            IsVisible="{Binding IsExpiredQrStageVisible}">
+                  <Border Width="240"
+                          Height="240"
+                          CornerRadius="128"
+                          ClipToBounds="True"
+                          HorizontalAlignment="Center"
+                          Background="{DynamicResource M3SurfaceContainerHigh}"
+                          BorderBrush="{DynamicResource M3OutlineVariant}"
+                          BorderThickness="1">
+                    <Grid>
+                      <Image Width="228"
+                             Height="228"
+                             Stretch="Uniform"
+                             Opacity="0.16"
+                             Source="{Binding PairingQrBitmap}">
+                        <Image.Effect>
+                          <BlurEffect Radius="8" />
+                        </Image.Effect>
+                      </Image>
+
+                      <Border Background="{DynamicResource M3Surface}"
+                              Opacity="0.72"
+                              IsHitTestVisible="False" />
+
+                      <Button Classes="m3-filled"
+                              Width="68"
+                              Height="68"
+                              CornerRadius="34"
+                              Padding="0"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center"
+                              HorizontalContentAlignment="Center"
+                              VerticalContentAlignment="Center"
+                              ToolTip.Tip="{Binding Loc.PairingQrRetryButton}"
+                              IsEnabled="{Binding CanGeneratePairingQr}"
+                              Command="{Binding GeneratePairingQrCommand}">
+                        <PathIcon Width="28"
+                                  Height="28"
+                                  Data="{StaticResource TundraRefreshGeometry}" />
+                      </Button>
+                    </Grid>
+                  </Border>
+
+                  <StackPanel Spacing="4" HorizontalAlignment="Center">
+                    <TextBlock FontSize="13.5"
+                               FontWeight="SemiBold"
+                               HorizontalAlignment="Center"
+                               Foreground="{DynamicResource M3Error}"
+                               Text="{Binding Loc.PairingQrExpiredStatus}" />
+                    <TextBlock Classes="m3-meta"
+                               FontSize="12"
+                               HorizontalAlignment="Center"
+                               TextAlignment="Center"
+                               Text="{Binding Loc.PairingQrExpiredHint}"
+                               TextWrapping="Wrap" />
+                  </StackPanel>
+
+                  <Button Classes="m3-tonal m3-compact"
+                          HorizontalAlignment="Center"
+                          IsEnabled="{Binding CanGeneratePairingQr}"
+                          Command="{Binding GeneratePairingQrCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <PathIcon Width="14"
+                                Height="14"
+                                Data="{StaticResource TundraRefreshGeometry}" />
+                      <TextBlock Text="{Binding Loc.PairingQrRetryButton}"
+                                 VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+                </StackPanel>
+
+                <!-- State 1.5: Animated checkmark transition right after QR scan -->
+                <Border Classes="m3-success-celebrate"
+                        CornerRadius="16"
+                        Padding="22,20"
+                        HorizontalAlignment="Center"
+                        MinWidth="340"
+                        MaxWidth="460"
+                        Background="{DynamicResource M3SurfaceContainerHigh}"
+                        IsVisible="{Binding IsPairingScanTransitionVisible}">
+                  <StackPanel Spacing="12" HorizontalAlignment="Center">
+                    <Border Classes="m3-success-badge"
+                            Width="48" Height="48"
+                            CornerRadius="24"
+                            Background="{DynamicResource M3Success}"
+                            HorizontalAlignment="Center">
+                      <PathIcon Width="24" Height="24"
+                                Foreground="{DynamicResource M3OnPrimary}"
+                                Data="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" />
+                    </Border>
+                    <TextBlock FontSize="14.5"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource M3OnSurface}"
+                               HorizontalAlignment="Center"
+                               TextAlignment="Center"
+                               Text="{Binding PairingScannedBannerText}"
+                               TextWrapping="Wrap" />
+                    <TextBlock Classes="m3-meta"
+                               FontSize="12"
+                               HorizontalAlignment="Center"
+                               Text="{Binding Loc.PairingScanTransitionSubtitle}" />
+                  </StackPanel>
+                </Border>
+
+                <!-- State 2: QR hidden, only 8-digit security code appears after scan -->
+                <Border Classes="m3-card-inset m3-pop-in"
+                        Padding="20,18"
+                        HorizontalAlignment="Center"
+                        MinWidth="340"
+                        MaxWidth="460"
+                        IsVisible="{Binding IsPinStageVisible}">
+                  <StackPanel Spacing="10" HorizontalAlignment="Center">
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="8"
+                                HorizontalAlignment="Center"
+                                IsVisible="{Binding IsPairingQrScanned}">
+                      <PathIcon Width="16" Height="16"
+                                Foreground="{DynamicResource M3Success}"
+                                Data="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
+                      <TextBlock FontSize="12.5"
+                                 FontWeight="SemiBold"
+                                 Foreground="{DynamicResource M3Success}"
+                                 Text="{Binding PairingScannedBannerText}"
+                                 TextWrapping="Wrap" />
+                    </StackPanel>
+
+                    <TextBlock FontFamily="monospace"
+                               FontSize="32"
+                               FontWeight="Bold"
+                               LetterSpacing="4"
+                               HorizontalAlignment="Center"
+                               Foreground="{DynamicResource M3Primary}"
+                               Text="{Binding VerificationPinDisplay}" />
+
+                    <TextBlock Classes="m3-meta"
+                               FontSize="12"
+                               HorizontalAlignment="Center"
+                               TextAlignment="Center"
+                               Text="{Binding Loc.PairingPinHint}"
+                               TextWrapping="Wrap" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0" HorizontalAlignment="Center">
+                      <Button Classes="m3-tonal m3-compact"
+                              Content="{Binding Loc.CopyPairingPinButton}"
+                              Command="{Binding CopyPairingPinCommand}" />
+                      <Button Classes="m3-outlined m3-compact"
+                              Content="{Binding Loc.RotatePairingCodeButton}"
+                              Command="{Binding RotatePairingCodeCommand}" />
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+
+                <TextBlock Classes="m3-meta"
+                           Foreground="{DynamicResource M3Warning}"
+                           IsVisible="{Binding IsPreviewPairingMode}"
+                           Text="{Binding Loc.PairingPreviewRelayWarning}"
+                           TextWrapping="Wrap" />
+                <TextBlock Classes="m3-meta"
+                           Foreground="{DynamicResource M3Success}"
+                           IsVisible="{Binding HasRemotePairingFeedback}"
+                           Text="{Binding RemotePairingFeedbackText}"
+                           TextWrapping="Wrap" />
+              </StackPanel>
             </Border>
 
             <Border Classes="m3-divider" />
@@ -698,26 +1379,214 @@
             <Border Classes="m3-grouped-row">
               <StackPanel Spacing="10">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                  <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                    <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource M3OnSurface}" Text="{Binding Loc.CurrentApiStatusLabel}" />
-                    <TextBlock Classes="m3-subtitle" FontSize="12.5" Text="{Binding ApiEndpointStatus}" TextWrapping="Wrap" />
-                  </StackPanel>
-
-                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <Button Classes="m3-tonal m3-compact"
-                            Content="{Binding Loc.OpenApiDocsButton}"
-                            Command="{Binding OpenApiDocsCommand}" />
-                    <Button Classes="m3-outlined m3-compact"
-                            Content="{Binding Loc.OpenApiSpecButton}"
-                            Command="{Binding OpenApiSpecCommand}" />
-                  </StackPanel>
+                  <TextBlock Grid.Column="0"
+                             FontSize="13"
+                             FontWeight="SemiBold"
+                             VerticalAlignment="Center"
+                             Foreground="{DynamicResource M3OnSurface}"
+                             Text="{Binding Loc.PairedDevicesTitle}" />
+                  <Button Grid.Column="1"
+                          Classes="m3-danger-outlined m3-compact"
+                          IsVisible="{Binding HasMultiplePairedRemoteDevices}"
+                          Content="{Binding Loc.RevokeAllDevicesButton}"
+                          Command="{Binding RevokeAllRemoteDevicesCommand}" />
                 </Grid>
 
-                <Border Classes="m3-divider" />
+                <TextBlock Classes="m3-meta"
+                           IsVisible="{Binding !HasPairedRemoteDevices}"
+                           Text="{Binding Loc.NoPairedDevicesHint}"
+                           TextWrapping="Wrap" />
 
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <ItemsControl ItemsSource="{Binding PairedRemoteDevices}"
+                              IsVisible="{Binding HasPairedRemoteDevices}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:RemotePairedDeviceItemViewModel">
+                      <Border Classes="m3-card-inset" Padding="12,10" Margin="0,0,0,6">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                          <Border Grid.Column="0"
+                                  Width="38" Height="38"
+                                  CornerRadius="12"
+                                  Background="{DynamicResource M3SurfaceContainerHigh}"
+                                  VerticalAlignment="Center">
+                            <Grid>
+                              <Image Width="20" Height="20"
+                                     IsVisible="{Binding !IsTablet}"
+                                     Source="{DynamicResource TundraPhoneDeviceDrawing}"
+                                     Stretch="Uniform" />
+                              <Image Width="20" Height="20"
+                                     IsVisible="{Binding IsTablet}"
+                                     Source="{DynamicResource TundraTabletDeviceDrawing}"
+                                     Stretch="Uniform" />
+                            </Grid>
+                          </Border>
+
+                          <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                            <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource M3OnSurface}" Text="{Binding DeviceName}" />
+                            <TextBlock Classes="m3-meta" FontSize="11.5" Text="{Binding MetaText}" />
+                          </StackPanel>
+
+                          <Button Grid.Column="2"
+                                  Classes="m3-danger-outlined m3-compact"
+                                  VerticalAlignment="Center"
+                                  Content="{Binding RevokeLabel}"
+                                  Command="{Binding RevokeCommand}" />
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </Border>
+
+        <!-- Zoomed Circular QR Popup -->
+        <Popup IsOpen="{Binding IsQrZoomed, Mode=TwoWay}"
+               Placement="Center"
+               PlacementTarget="{Binding $parent[ScrollViewer]}"
+               IsLightDismissEnabled="True">
+          <Border Classes="m3-dialog m3-pop-in"
+                  Background="{DynamicResource M3SurfaceContainerHigh}"
+                  BorderBrush="{DynamicResource M3OutlineVariant}"
+                  BorderThickness="1"
+                  Padding="28">
+            <StackPanel Spacing="18" HorizontalAlignment="Center">
+              <TextBlock FontSize="16"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource M3OnSurface}"
+                         HorizontalAlignment="Center"
+                         Text="{Binding Loc.RemoteStep2Label}" />
+
+              <Border CornerRadius="200"
+                      Padding="10"
+                      Background="{DynamicResource M3SurfaceContainer}">
+                <Image Width="380"
+                       Height="380"
+                       Stretch="Uniform"
+                       Source="{Binding ZoomedQrBitmap}" />
+              </Border>
+
+              <TextBlock Classes="m3-meta"
+                         HorizontalAlignment="Center"
+                         Text="{Binding Loc.RemoteExclusiveQrNote}" />
+
+              <Button Classes="m3-filled"
+                      HorizontalAlignment="Center"
+                      MinWidth="140"
+                      Content="{Binding Loc.CloseQrZoomButton}"
+                      Command="{Binding CloseQrZoomCommand}" />
+            </StackPanel>
+          </Border>
+        </Popup>
+
+        <!-- Remote Control Consent & Security Advice Popup -->
+        <Popup IsOpen="{Binding IsRemoteConsentDialogOpen, Mode=TwoWay}"
+               Placement="Center"
+               PlacementTarget="{Binding $parent[ScrollViewer]}"
+               IsLightDismissEnabled="False">
+          <Border Classes="m3-dialog m3-pop-in"
+                  Background="{DynamicResource M3SurfaceContainerHigh}"
+                  BorderBrush="{DynamicResource M3OutlineVariant}"
+                  BorderThickness="1"
+                  Padding="24"
+                  MaxWidth="520">
+            <StackPanel Spacing="16">
+              <StackPanel Spacing="4">
+                <TextBlock FontSize="17"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource M3OnSurface}"
+                           Text="{Binding Loc.RemoteConsentTitle}" />
+                <TextBlock Classes="m3-meta"
+                           FontSize="12.5"
+                           Text="{Binding Loc.RemoteConsentSubtitle}"
+                           TextWrapping="Wrap" />
+              </StackPanel>
+
+              <Border Classes="m3-card-inset" Padding="14,12">
+                <StackPanel Spacing="6">
+                  <TextBlock FontSize="12.5"
+                             FontWeight="SemiBold"
+                             Foreground="{DynamicResource M3Primary}"
+                             Text="{Binding Loc.RemoteConsentRulesTitle}" />
+                  <TextBlock Classes="m3-meta" FontSize="12" Text="{Binding Loc.RemoteConsentRule1}" TextWrapping="Wrap" />
+                  <TextBlock Classes="m3-meta" FontSize="12" Text="{Binding Loc.RemoteConsentRule2}" TextWrapping="Wrap" />
+                  <TextBlock Classes="m3-meta" FontSize="12" Text="{Binding Loc.RemoteConsentRule3}" TextWrapping="Wrap" />
+                </StackPanel>
+              </Border>
+
+              <Border Classes="m3-card-inset" Padding="14,12">
+                <StackPanel Spacing="6">
+                  <TextBlock FontSize="12.5"
+                             FontWeight="SemiBold"
+                             Foreground="{DynamicResource M3Warning}"
+                             Text="{Binding Loc.RemoteConsentSafetyTitle}" />
+                  <TextBlock Classes="m3-meta" FontSize="12" Text="{Binding Loc.RemoteConsentSafety1}" TextWrapping="Wrap" />
+                  <TextBlock Classes="m3-meta" FontSize="12" Text="{Binding Loc.RemoteConsentSafety2}" TextWrapping="Wrap" />
+                  <TextBlock Classes="m3-meta" FontSize="12" Text="{Binding Loc.RemoteConsentSafety3}" TextWrapping="Wrap" />
+                </StackPanel>
+              </Border>
+
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="0,4,0,0">
+                <Button Grid.Column="0"
+                        Classes="m3-outlined m3-compact"
+                        Content="{Binding Loc.RemoteConsentRelayLinkButton}"
+                        Command="{Binding OpenRelayInfoUrlCommand}" />
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                  <Button Classes="m3-outlined m3-compact"
+                          Content="{Binding Loc.RemoteConsentCancelButton}"
+                          Command="{Binding CancelRemoteConsentCommand}" />
+                  <Button Classes="m3-filled m3-compact"
+                          Content="{Binding Loc.RemoteConsentAcceptButton}"
+                          Command="{Binding AcceptRemoteConsentCommand}" />
+                </StackPanel>
+              </Grid>
+            </StackPanel>
+          </Border>
+        </Popup>
+      </StackPanel>
+
+      <!-- TAB 5: Local REST API -->
+      <StackPanel Spacing="18" IsVisible="{Binding IsApiTab}">
+        <Border Classes="m3-grouped-list">
+          <StackPanel>
+            <Border Classes="m3-grouped-row">
+              <StackPanel Spacing="4">
+                <CheckBox IsChecked="{Binding EmbeddedApiEnabled}"
+                          Content="{Binding Loc.EnableLocalApiCheckbox}" />
+                <TextBlock Classes="m3-meta"
+                           Margin="28,0,0,0"
+                           Text="{Binding Loc.LocalApiEnableHint}"
+                           TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+
+            <StackPanel IsVisible="{Binding EmbeddedApiEnabled}">
+              <Border Classes="m3-divider" />
+
+              <Border Classes="m3-grouped-row">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                   <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                    <TextBlock Classes="m3-meta" FontFamily="monospace" FontSize="12" Text="{Binding Loc.ApiTokenPathLabel}" TextWrapping="Wrap" />
+                    <TextBlock FontSize="13.5" FontWeight="Medium" Foreground="{DynamicResource M3OnSurface}" Text="{Binding Loc.LocalApiPortLabel}" />
+                    <TextBlock Classes="m3-meta" Text="{Binding ApiEndpointStatus}" TextWrapping="Wrap" />
+                    <TextBlock Classes="m3-meta" FontSize="11.5" Text="{Binding Loc.LocalApiPortHint}" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <NumericUpDown Grid.Column="1"
+                                 Width="140"
+                                 VerticalAlignment="Center"
+                                 Minimum="1024"
+                                 Maximum="65535"
+                                 Value="{Binding EmbeddedApiPort}" />
+                </Grid>
+              </Border>
+
+              <Border Classes="m3-divider" />
+
+              <Border Classes="m3-grouped-row">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                  <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                    <TextBlock FontSize="13.5" FontWeight="Medium" Foreground="{DynamicResource M3OnSurface}" Text="{Binding Loc.ApiTokenTitle}" />
+                    <TextBlock Classes="m3-meta" Text="{Binding Loc.ApiTokenHint}" TextWrapping="Wrap" />
                     <TextBlock Classes="m3-meta"
                                Foreground="{DynamicResource M3Success}"
                                IsVisible="{Binding HasApiTokenFeedback}"
@@ -734,60 +1603,102 @@
                             Command="{Binding RegenerateApiTokenCommand}" />
                   </StackPanel>
                 </Grid>
+              </Border>
 
-                <Expander Header="{Binding Loc.ApiEndpointsExpanderTitle}"
-                          HorizontalAlignment="Stretch"
-                          IsExpanded="False">
-                  <WrapPanel Orientation="Horizontal" Margin="0,8,0,0">
-                    <Border Background="{DynamicResource M3SurfaceContainerHigh}" CornerRadius="10" Padding="10,5" Margin="0,0,6,6">
-                      <TextBlock Classes="m3-meta" FontFamily="monospace" FontSize="11.5" Text="GET /api/v1/status" />
-                    </Border>
-                    <Border Background="{DynamicResource M3SurfaceContainerHigh}" CornerRadius="10" Padding="10,5" Margin="0,0,6,6">
-                      <TextBlock Classes="m3-meta" FontFamily="monospace" FontSize="11.5" Text="GET /api/v1/openapi.json" />
-                    </Border>
-                    <Border Background="{DynamicResource M3SurfaceContainerHigh}" CornerRadius="10" Padding="10,5" Margin="0,0,6,6">
-                      <TextBlock Classes="m3-meta" FontFamily="monospace" FontSize="11.5" Text="POST /api/v1/sync/trigger" />
-                    </Border>
-                    <Border Background="{DynamicResource M3SurfaceContainerHigh}" CornerRadius="10" Padding="10,5" Margin="0,0,6,6">
-                      <TextBlock Classes="m3-meta" FontFamily="monospace" FontSize="11.5" Text="GET /api/v1/files/search" />
-                    </Border>
-                    <Border Background="{DynamicResource M3SurfaceContainerHigh}" CornerRadius="10" Padding="10,5" Margin="0,0,6,6">
-                      <TextBlock Classes="m3-meta" FontFamily="monospace" FontSize="11.5" Text="GET /api/v1/files/list" />
-                    </Border>
-                    <Border Background="{DynamicResource M3SurfaceContainerHigh}" CornerRadius="10" Padding="10,5" Margin="0,0,6,6">
-                      <TextBlock Classes="m3-meta" FontFamily="monospace" FontSize="11.5" Text="GET /api/v1/files/trash" />
-                    </Border>
-                    <Border Background="{DynamicResource M3SurfaceContainerHigh}" CornerRadius="10" Padding="10,5" Margin="0,0,6,6">
-                      <TextBlock Classes="m3-meta" FontFamily="monospace" FontSize="11.5" Text="POST /api/v1/folders" />
-                    </Border>
-                    <Border Background="{DynamicResource M3SurfaceContainerHigh}" CornerRadius="10" Padding="10,5" Margin="0,0,6,6">
-                      <TextBlock Classes="m3-meta" FontFamily="monospace" FontSize="11.5" Text="POST /api/v1/files/upload" />
-                    </Border>
-                    <Border Background="{DynamicResource M3SurfaceContainerHigh}" CornerRadius="10" Padding="10,5" Margin="0,0,6,6">
-                      <TextBlock Classes="m3-meta" FontFamily="monospace" FontSize="11.5" Text="POST /api/v1/files/download" />
-                    </Border>
-                    <Border Background="{DynamicResource M3SurfaceContainerHigh}" CornerRadius="10" Padding="10,5" Margin="0,0,6,6">
-                      <TextBlock Classes="m3-meta" FontFamily="monospace" FontSize="11.5" Text="POST /api/v1/files/{id}/move" />
-                    </Border>
-                    <Border Background="{DynamicResource M3SurfaceContainerHigh}" CornerRadius="10" Padding="10,5" Margin="0,0,6,6">
-                      <TextBlock Classes="m3-meta" FontFamily="monospace" FontSize="11.5" Text="POST /api/v1/files/{id}/trash" />
-                    </Border>
-                    <Border Background="{DynamicResource M3SurfaceContainerHigh}" CornerRadius="10" Padding="10,5" Margin="0,0,6,6">
-                      <TextBlock Classes="m3-meta" FontFamily="monospace" FontSize="11.5" Text="POST /api/v1/files/{id}/restore" />
-                    </Border>
-                    <Border Background="{DynamicResource M3SurfaceContainerHigh}" CornerRadius="10" Padding="10,5" Margin="0,0,6,6">
-                      <TextBlock Classes="m3-meta" FontFamily="monospace" FontSize="11.5" Text="DELETE /api/v1/files/{id}" />
-                    </Border>
-                    <Border Background="{DynamicResource M3SurfaceContainerHigh}" CornerRadius="10" Padding="10,5" Margin="0,0,6,6">
-                      <TextBlock Classes="m3-meta" FontFamily="monospace" FontSize="11.5" Text="GET /api/v1/transfers" />
-                    </Border>
-                    <Border Background="{DynamicResource M3SurfaceContainerHigh}" CornerRadius="10" Padding="10,5" Margin="0,0,0,6">
-                      <TextBlock Classes="m3-meta" FontFamily="monospace" FontSize="11.5" Text="GET /api/v1/logs" />
-                    </Border>
-                  </WrapPanel>
-                </Expander>
-              </StackPanel>
-            </Border>
+              <Border Classes="m3-divider" />
+
+              <Border Classes="m3-grouped-row">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                  <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                    <TextBlock FontSize="13.5" FontWeight="Medium" Foreground="{DynamicResource M3OnSurface}" Text="{Binding Loc.ApiDocsTitle}" />
+                    <TextBlock Classes="m3-meta" Text="{Binding Loc.ApiDocsHint}" TextWrapping="Wrap" />
+                  </StackPanel>
+
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Button Classes="m3-tonal m3-compact"
+                            Content="{Binding Loc.OpenApiDocsButton}"
+                            Command="{Binding OpenApiDocsCommand}" />
+                    <Button Classes="m3-outlined m3-compact"
+                            Content="{Binding Loc.OpenApiSpecButton}"
+                            Command="{Binding OpenApiSpecCommand}" />
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- Clean collapsible API routes card -->
+        <Border Classes="m3-grouped-list" ClipToBounds="True" IsVisible="{Binding EmbeddedApiEnabled}">
+          <StackPanel>
+            <Button Classes="m3-card-toggle"
+                    Command="{Binding ToggleApiEndpointsCommand}">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                  <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource M3OnSurface}" Text="{Binding Loc.ApiEndpointsExpanderTitle}" />
+                  <TextBlock Classes="m3-meta" FontSize="12" Text="{Binding Loc.ApiEndpointsSubtitle}" />
+                </StackPanel>
+                <PathIcon Grid.Column="1"
+                          Width="14"
+                          Height="14"
+                          VerticalAlignment="Center"
+                          Foreground="{DynamicResource M3OnSurfaceVariant}"
+                          Classes="m3-chevron"
+                          Classes.open="{Binding IsApiEndpointsExpanded}"
+                          Data="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z" />
+              </Grid>
+            </Button>
+
+            <StackPanel IsVisible="{Binding IsApiEndpointsExpanded}">
+              <Border Classes="m3-divider-full" />
+              <WrapPanel Orientation="Horizontal" Margin="16,14,16,10">
+                <Border Background="{DynamicResource M3SurfaceContainerHigh}" CornerRadius="10" Padding="10,5" Margin="0,0,6,6">
+                  <TextBlock Classes="m3-meta" FontFamily="monospace" FontSize="11.5" Text="GET /api/v1/status" />
+                </Border>
+                <Border Background="{DynamicResource M3SurfaceContainerHigh}" CornerRadius="10" Padding="10,5" Margin="0,0,6,6">
+                  <TextBlock Classes="m3-meta" FontFamily="monospace" FontSize="11.5" Text="GET /api/v1/openapi.json" />
+                </Border>
+                <Border Background="{DynamicResource M3SurfaceContainerHigh}" CornerRadius="10" Padding="10,5" Margin="0,0,6,6">
+                  <TextBlock Classes="m3-meta" FontFamily="monospace" FontSize="11.5" Text="POST /api/v1/sync/trigger" />
+                </Border>
+                <Border Background="{DynamicResource M3SurfaceContainerHigh}" CornerRadius="10" Padding="10,5" Margin="0,0,6,6">
+                  <TextBlock Classes="m3-meta" FontFamily="monospace" FontSize="11.5" Text="GET /api/v1/files/search" />
+                </Border>
+                <Border Background="{DynamicResource M3SurfaceContainerHigh}" CornerRadius="10" Padding="10,5" Margin="0,0,6,6">
+                  <TextBlock Classes="m3-meta" FontFamily="monospace" FontSize="11.5" Text="GET /api/v1/files/list" />
+                </Border>
+                <Border Background="{DynamicResource M3SurfaceContainerHigh}" CornerRadius="10" Padding="10,5" Margin="0,0,6,6">
+                  <TextBlock Classes="m3-meta" FontFamily="monospace" FontSize="11.5" Text="GET /api/v1/files/trash" />
+                </Border>
+                <Border Background="{DynamicResource M3SurfaceContainerHigh}" CornerRadius="10" Padding="10,5" Margin="0,0,6,6">
+                  <TextBlock Classes="m3-meta" FontFamily="monospace" FontSize="11.5" Text="POST /api/v1/folders" />
+                </Border>
+                <Border Background="{DynamicResource M3SurfaceContainerHigh}" CornerRadius="10" Padding="10,5" Margin="0,0,6,6">
+                  <TextBlock Classes="m3-meta" FontFamily="monospace" FontSize="11.5" Text="POST /api/v1/files/upload" />
+                </Border>
+                <Border Background="{DynamicResource M3SurfaceContainerHigh}" CornerRadius="10" Padding="10,5" Margin="0,0,6,6">
+                  <TextBlock Classes="m3-meta" FontFamily="monospace" FontSize="11.5" Text="POST /api/v1/files/download" />
+                </Border>
+                <Border Background="{DynamicResource M3SurfaceContainerHigh}" CornerRadius="10" Padding="10,5" Margin="0,0,6,6">
+                  <TextBlock Classes="m3-meta" FontFamily="monospace" FontSize="11.5" Text="POST /api/v1/files/{id}/move" />
+                </Border>
+                <Border Background="{DynamicResource M3SurfaceContainerHigh}" CornerRadius="10" Padding="10,5" Margin="0,0,6,6">
+                  <TextBlock Classes="m3-meta" FontFamily="monospace" FontSize="11.5" Text="POST /api/v1/files/{id}/trash" />
+                </Border>
+                <Border Background="{DynamicResource M3SurfaceContainerHigh}" CornerRadius="10" Padding="10,5" Margin="0,0,6,6">
+                  <TextBlock Classes="m3-meta" FontFamily="monospace" FontSize="11.5" Text="POST /api/v1/files/{id}/restore" />
+                </Border>
+                <Border Background="{DynamicResource M3SurfaceContainerHigh}" CornerRadius="10" Padding="10,5" Margin="0,0,6,6">
+                  <TextBlock Classes="m3-meta" FontFamily="monospace" FontSize="11.5" Text="DELETE /api/v1/files/{id}" />
+                </Border>
+                <Border Background="{DynamicResource M3SurfaceContainerHigh}" CornerRadius="10" Padding="10,5" Margin="0,0,6,6">
+                  <TextBlock Classes="m3-meta" FontFamily="monospace" FontSize="11.5" Text="GET /api/v1/transfers" />
+                </Border>
+                <Border Background="{DynamicResource M3SurfaceContainerHigh}" CornerRadius="10" Padding="10,5" Margin="0,0,0,6">
+                  <TextBlock Classes="m3-meta" FontFamily="monospace" FontSize="11.5" Text="GET /api/v1/logs" />
+                </Border>
+              </WrapPanel>
+            </StackPanel>
           </StackPanel>
         </Border>
       </StackPanel>

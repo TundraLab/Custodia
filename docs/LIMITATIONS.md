@@ -2,7 +2,7 @@
 
 > 🌐 **Idioma / Language:** **🇧🇷 Português (atual)** | [🇺🇸 English](en/LIMITATIONS.md)
 
-Esta página reúne comportamentos específicos, exclusões automáticas e limites técnicos do **Custódia (`v4.0.0`)** para evitar surpresas antes de sincronizar seus arquivos.
+Esta página reúne comportamentos específicos, exclusões automáticas e limites técnicos do **Custódia (`v4.1.0`)** para evitar surpresas antes de sincronizar seus arquivos.
 
 ---
 
@@ -34,8 +34,8 @@ Para evitar envio infinito de arquivos temporários e pastas de build gigantes, 
 
 ## 4. Drives Compartilhados (*Shared Drives*) e "Compartilhados comigo"
 
-- A sincronização de pastas locais foca em pastas do seu **Meu Drive** (*My Drive*).
-- A guia **Compartilhados comigo** (*Shared with me*) permite listar e baixar itens compartilhados diretamente pela interface, sem espelhamento bidirecional automático de **Drives Compartilhados** corporativos.
+- A pasta virtual (`~/Custódia`) já expõe **Drives compartilhados** com leitura e escrita direta sob demanda, além de **Meu Drive** e **Compartilhados comigo**.
+- A sincronização contínua de pastas locais tem foco principal nas pastas mapeadas do seu **Meu Drive** (*My Drive*), utilizando detecção incremental via API de alterações (`Changes.List` com `SupportsAllDrives`).
 
 ---
 

@@ -43,5 +43,6 @@ public enum ConflictResolutionPolicy
     KeepNewest = 0,
     PreferLocal = 1,
     PreferRemote = 2,
-    RenameConflictCopy = 3
+    RenameConflictCopy = 3,
+    AskBeforeOverwrite = 4
 }

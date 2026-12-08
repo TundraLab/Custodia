@@ -43,8 +43,21 @@ public sealed class LocalFolderWatcherService : IDisposable
             return;
         }
 
+        var mountPath = string.IsNullOrWhiteSpace(_settingsService.Current.VirtualDriveMountPath)
+            ? AppPaths.DefaultVirtualDrivePath
+            : _settingsService.Current.VirtualDriveMountPath;
+
         foreach (var (folderId, folder) in desired)
         {
+            if (IsOverlappingVirtualDrive(folder.LocalPath, mountPath))
+            {
+                _logger.LogWarning(
+                    "Skipping FileSystemWatcher on '{Path}' because it overlaps with virtual drive mount '{MountPath}'.",
+                    folder.LocalPath,
+                    mountPath);
+                continue;
+            }
+
             if (_watchers.TryGetValue(folderId, out var existing))
             {
                 if (string.Equals(existing.LocalPath, folder.LocalPath, StringComparison.Ordinal))
@@ -116,6 +129,41 @@ public sealed class LocalFolderWatcherService : IDisposable
         });
     }
 
+    public static bool IsOverlappingVirtualDrive(string folderPath, string? virtualDriveMountPath)
+    {
+        if (string.IsNullOrWhiteSpace(folderPath) || string.IsNullOrWhiteSpace(virtualDriveMountPath))
+        {
+            return false;
+        }
+
+        try
+        {
+            var normalizedFolder = Path.GetFullPath(folderPath)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var normalizedMount = Path.GetFullPath(virtualDriveMountPath)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+
+            if (string.IsNullOrEmpty(normalizedFolder) || string.IsNullOrEmpty(normalizedMount))
+            {
+                return false;
+            }
+
+            if (string.Equals(normalizedFolder, normalizedMount, StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            var folderPrefix = normalizedFolder + Path.DirectorySeparatorChar;
+            var mountPrefix = normalizedMount + Path.DirectorySeparatorChar;
+            return normalizedMount.StartsWith(folderPrefix, StringComparison.Ordinal) ||
+                   normalizedFolder.StartsWith(mountPrefix, StringComparison.Ordinal);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public void Dispose()
     {
         foreach (var entry in _watchers.Values)
@@ -167,7 +215,42 @@ public sealed class LocalFolderWatcherService : IDisposable
             }
         }
 
-        public void Dispose()
+        public static bool IsOverlappingVirtualDrive(string folderPath, string? virtualDriveMountPath)
+    {
+        if (string.IsNullOrWhiteSpace(folderPath) || string.IsNullOrWhiteSpace(virtualDriveMountPath))
+        {
+            return false;
+        }
+
+        try
+        {
+            var normalizedFolder = Path.GetFullPath(folderPath)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var normalizedMount = Path.GetFullPath(virtualDriveMountPath)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+
+            if (string.IsNullOrEmpty(normalizedFolder) || string.IsNullOrEmpty(normalizedMount))
+            {
+                return false;
+            }
+
+            if (string.Equals(normalizedFolder, normalizedMount, StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            var folderPrefix = normalizedFolder + Path.DirectorySeparatorChar;
+            var mountPrefix = normalizedMount + Path.DirectorySeparatorChar;
+            return normalizedMount.StartsWith(folderPrefix, StringComparison.Ordinal) ||
+                   normalizedFolder.StartsWith(mountPrefix, StringComparison.Ordinal);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public void Dispose()
         {
             lock (_timerLock)
             {

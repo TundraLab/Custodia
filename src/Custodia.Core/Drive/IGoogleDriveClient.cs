@@ -46,6 +46,24 @@ public interface IGoogleDriveClient
 
     Task RevokePermissionAsync(string remoteFileId, string permissionId, CancellationToken cancellationToken = default) =>
         Task.CompletedTask;
+
+    Task<string?> GetChangesStartPageTokenAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<string?>(null);
+
+    Task<DriveChangesPage> ListChangesAsync(string pageToken, int pageSize = 200, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new DriveChangesPage(Array.Empty<DriveChangeEntry>(), null, pageToken));
+
+    Task<IReadOnlyList<SharedDriveInfo>> ListSharedDrivesAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<SharedDriveInfo>>(Array.Empty<SharedDriveInfo>());
+
+    Task<IReadOnlyList<DriveRevisionInfo>> ListFileRevisionsAsync(string remoteFileId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<DriveRevisionInfo>>(Array.Empty<DriveRevisionInfo>());
+
+    Task DownloadRevisionAsync(string remoteFileId, string revisionId, string destinationLocalPath, Action<long>? onBytesTransferred = null, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+
+    Task<RemoteDriveNode> RestoreRevisionAsync(string remoteFileId, string revisionId, string? mimeType = null, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new RemoteDriveNode { Id = remoteFileId });
 }
 
 public interface IResumableDriveClient

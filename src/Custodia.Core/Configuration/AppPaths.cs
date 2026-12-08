@@ -25,6 +25,9 @@ public static class AppPaths
     public static string ApiTokenFilePath =>
         Path.Combine(ConfigDirectory, "api-token");
 
+    public static string RemoteDevicesFilePath =>
+        Path.Combine(ConfigDirectory, "remote-devices.json");
+
     public static string DataDirectory =>
         Path.Combine(UserHome, ".local", "share", "custodia");
 
@@ -39,6 +42,15 @@ public static class AppPaths
 
     public static string DefaultDownloadDirectory =>
         Path.Combine(UserHome, "Downloads");
+
+    public static string DefaultVirtualDrivePath =>
+        Path.Combine(UserHome, "Custódia");
+
+    public static string VirtualDriveCacheDirectory =>
+        Path.Combine(UserHome, ".cache", "custodia", "vfs-cache");
+
+    public static string VirtualDriveStagingDirectory =>
+        Path.Combine(UserHome, ".cache", "custodia", "vfs-staging");
 
     private static void TryMigrateLegacyDirectories()
     {

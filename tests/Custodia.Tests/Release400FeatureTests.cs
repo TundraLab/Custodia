@@ -308,6 +308,52 @@ public sealed class Release400FeatureTests
         }
     }
 
+    [Fact]
+    public async Task SettingsViewModel_AddAndRemoveIgnorePatterns_UpdatesItemsAndPersists()
+    {
+        var tempRoot = Path.Combine(Path.GetTempPath(), $"custodia-ignore-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempRoot);
+        try
+        {
+            var settingsService = new FakeSettingsService(tempRoot);
+            var loc = new LocalizationService();
+            var apiProxy = DispatchProxy.Create<IEmbeddedApiServer, ApiAutostartStubProxy>();
+            var autostartProxy = DispatchProxy.Create<IAutostartManager, ApiAutostartStubProxy>();
+            var syncProxy = DispatchProxy.Create<IDriveSyncService, StubDriveSyncProxy>();
+            var auth = new AuthCredentialManager(NullLogger<AuthCredentialManager>.Instance);
+            var notify = new RecordingNotificationService();
+            using var cleaner = new MemoryCleanerService(settingsService, NullLogger<MemoryCleanerService>.Instance);
+            var vm = new SettingsViewModel(settingsService, apiProxy, autostartProxy, loc, notify, auth, syncProxy, cleaner);
+
+            Assert.True(vm.HasIgnorePatterns);
+            var initialCount = vm.IgnorePatternItems.Count;
+
+            vm.NewIgnorePatternText = " *.mybackup , __pycache__ ; *.MYBACKUP ";
+            Assert.True(vm.AddIgnorePatternCommand.CanExecute(null));
+            vm.AddIgnorePatternCommand.Execute(null);
+
+            Assert.Equal(initialCount + 2, vm.IgnorePatternItems.Count);
+            Assert.Contains("*.mybackup", vm.IgnorePatternItems);
+            Assert.Contains("__pycache__", vm.IgnorePatternItems);
+            Assert.Equal(string.Empty, vm.NewIgnorePatternText);
+
+            vm.RemoveIgnorePatternCommand.Execute("*.mybackup");
+            Assert.DoesNotContain("*.mybackup", vm.IgnorePatternItems);
+            Assert.Contains("__pycache__", vm.IgnorePatternItems);
+
+            await vm.SaveSettingsCommand.ExecuteAsync(null);
+            Assert.Contains("__pycache__", settingsService.Current.IgnorePatterns);
+            Assert.DoesNotContain("*.mybackup", settingsService.Current.IgnorePatterns);
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot))
+            {
+                Directory.Delete(tempRoot, recursive: true);
+            }
+        }
+    }
+
     [AvaloniaFact]
     public async Task InstallerViewModel_TracksStepsMetricsAndCompletion()
     {

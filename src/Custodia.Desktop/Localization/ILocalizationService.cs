@@ -310,9 +310,11 @@ public interface ILocalizationService : INotifyPropertyChanged
     string UiAccentAmberOption { get; }
     string UiAccentRoseOption { get; }
     string UiAccentCyanOption { get; }
+    string UiAccentSystemOption { get; }
     string SettingsTabGeneral { get; }
     string SettingsTabAccounts { get; }
     string SettingsTabSync { get; }
+    string SettingsTabRemote { get; }
     string SettingsTabApi { get; }
 
     string RenameButton { get; }
@@ -387,4 +389,198 @@ public interface ILocalizationService : INotifyPropertyChanged
     string InstallerLinkProject { get; }
     string InstallerLinkDocs { get; }
     string InstallerLinkIssue { get; }
+
+    string FileManagerIntegrationSectionTitle { get; }
+    string NautilusIntegrationCheckbox { get; }
+    string NautilusIntegrationHint { get; }
+    string DolphinIntegrationCheckbox { get; }
+    string DolphinIntegrationHint { get; }
+    string FileManagerBookmarksCheckbox { get; }
+    string FileManagerBookmarksHint { get; }
+    string ReapplyIntegrationButton { get; }
+    string VirtualDriveCheckbox { get; }
+    string VirtualDriveHint { get; }
+    string OpenVirtualDriveButton { get; }
+
+    string MediaPlaybackSectionTitle { get; }
+    string DefaultVideoPlayerLabel { get; }
+    string DefaultVideoPlayerHint { get; }
+    string VideoPlayerAutoOption { get; }
+    string VideoPlayerSystemOption { get; }
+    string VideoPlayerCustomOption { get; }
+    string CustomVideoPlayerLabel { get; }
+    string CustomVideoPlayerWatermark { get; }
+    string VideoPlayerShortLabel { get; }
+    string VideoPlayerLaunchErrorFmt { get; }
+
+    string RemoteControlSectionTitle { get; }
+    string EnableRemoteControlCheckbox { get; }
+    string EnableRemoteControlHint { get; }
+    string RemoteRelayUrlLabel { get; }
+    string RemoteRelayUrlHint { get; }
+    string RemoteRelayUrlWatermark { get; }
+    string RemoteHostNameLabel { get; }
+    string RemoteHostNameHint { get; }
+    string RemoteStatusLabel { get; }
+    string GeneratePairingQrButton { get; }
+    string CopyPairingUriButton { get; }
+    string PairedDevicesTitle { get; }
+    string NoPairedDevicesHint { get; }
+    string RevokeDeviceButton { get; }
+    string RevokeAllDevicesButton { get; }
+    string PairingPinTitle { get; }
+    string PairingPinHint { get; }
+    string RotatePairingCodeButton { get; }
+    string CopyPairingPinButton { get; }
+    string PairingPreviewRelayWarning { get; }
+    string RemoteOptionalBadge { get; }
+    string RemotePrivacyBannerTitle { get; }
+    string RemotePrivacyGoesTitle { get; }
+    string RemotePrivacyGoesDesc { get; }
+    string RemotePrivacyNeverTitle { get; }
+    string RemotePrivacyNeverDesc { get; }
+    string RemoteExclusiveQrNote { get; }
+    string RemoteStep1Label { get; }
+    string RemoteStep2Label { get; }
+    string RemoteStep3Label { get; }
+    string RemotePrivacyToggleSubtitle { get; }
+    string ExpandQrButton { get; }
+    string CloseQrZoomButton { get; }
+    string PairingWaitingScanTitle { get; }
+    string PairingWaitingScanHint { get; }
+    string PairingRevealPinFallbackButton { get; }
+
+    string NavPhone { get; }
+    string PhoneLinkTitle { get; }
+    string PhoneLinkSubtitle { get; }
+    string PhoneLinkPairAnotherButton { get; }
+    string PhoneLinkOpenSettingsButton { get; }
+    string PhoneLinkDeviceKindTablet { get; }
+    string PhoneLinkDeviceKindPhone { get; }
+    string PhoneLinkLastSeenFmt { get; }
+    string PhoneLinkSecurityTitle { get; }
+    string PhoneLinkSecurityDesc { get; }
+    string PhoneLinkPcIdentityFmt { get; }
+    string PhoneLinkOverviewTitle { get; }
+    string PhoneLinkFoldersCountFmt { get; }
+    string PhoneLinkTransfersCountFmt { get; }
+    string OpenPhoneTabButton { get; }
+
+    string ShareInsufficientPermissionsHint { get; }
+    string ShareSessionExpiredError { get; }
+    string SharePermissionDeniedError { get; }
+    string ShareNotFoundError { get; }
+
+    string FileHubDropFilesOverlayTitle { get; }
+    string FileHubDropFilesOverlaySubtitle { get; }
+    string CredentialsDropErrorNotJson { get; }
+    string CredentialsConfiguredBadge { get; }
+    string CredentialsPendingBadge { get; }
+    string CredentialsSimpleTitle { get; }
+    string CredentialsSimpleHintReady { get; }
+    string CredentialsSimpleHintMissing { get; }
+    string CredentialsSelectJsonButton { get; }
+    string CredentialsReplaceJsonButton { get; }
+    string ConnectAccountSimpleButton { get; }
+    string AccountsSectionHeader { get; }
+    string AccountExpiredBadge { get; }
+    string AccountExpiredBannerFmt { get; }
+
+    string ChangeFolderLocationButton { get; }
+    string ChangeFolderLocationTitle { get; }
+    string ChangeFolderCurrentPathFmt { get; }
+    string ChangeFolderDestinationLabel { get; }
+    string ChangeFolderBrowseButton { get; }
+    string ChangeFolderMoveFilesCheckbox { get; }
+    string ChangeFolderMoveFilesHint { get; }
+    string ChangeFolderConfirmButton { get; }
+    string ChangeFolderLocationSuccessMovedFmt { get; }
+    string ChangeFolderLocationSuccessFmt { get; }
+    string ChangeFolderLocationErrorFmt { get; }
+
+    string ShellNotifyFolderAlreadySyncedFmt { get; }
+    string ShellNotifySessionExpired { get; }
+
+    string RemoteConsentTitle { get; }
+    string RemoteConsentSubtitle { get; }
+    string RemoteConsentRulesTitle { get; }
+    string RemoteConsentRule1 { get; }
+    string RemoteConsentRule2 { get; }
+    string RemoteConsentRule3 { get; }
+    string RemoteConsentSafetyTitle { get; }
+    string RemoteConsentSafety1 { get; }
+    string RemoteConsentSafety2 { get; }
+    string RemoteConsentSafety3 { get; }
+    string RemoteConsentRelayLinkButton { get; }
+    string RemoteConsentCancelButton { get; }
+    string RemoteConsentAcceptButton { get; }
+
+    string PhoneLinkRelayTitle { get; }
+    string PhoneLinkRelayDesc { get; }
+    string PhoneLinkRelayLinkButton { get; }
+    string PhoneLinkPairDeviceButton { get; }
+    string PairingQrExpiresOnlyFmt { get; }
+
+    string LocalApiEnableHint { get; }
+    string ApiTokenTitle { get; }
+    string ApiTokenHint { get; }
+    string ApiDocsTitle { get; }
+    string ApiDocsHint { get; }
+    string ApiEndpointsSubtitle { get; }
+
+    string SyncPerformanceGroupTitle { get; }
+    string SyncRulesGroupTitle { get; }
+    string PairingScanTransitionSubtitle { get; }
+
+    string AddAccountCardTitle { get; }
+    string AddAccountCardSubtitle { get; }
+    string DropZoneEmptyTitle { get; }
+    string DropZoneEmptyHint { get; }
+    string DropZoneValidStatus { get; }
+    string DropZoneInvalidNotJson { get; }
+    string DropZoneInvalidWeb { get; }
+    string DropZoneInvalidRandom { get; }
+    string DropZoneConnectButton { get; }
+
+    string IgnorePatternsHint { get; }
+    string IgnorePatternInputPlaceholder { get; }
+    string IgnorePatternAddTooltip { get; }
+    string IgnorePatternRemoveTooltip { get; }
+    string IgnorePatternsEmptyHint { get; }
+
+    string ConflictAskBeforeOverwrite { get; }
+    string ConflictDialogTitle { get; }
+    string ConflictDialogSubtitle { get; }
+    string ConflictLocalColumnTitle { get; }
+    string ConflictRemoteColumnTitle { get; }
+    string ConflictApplyToAllLabel { get; }
+    string ConflictKeepLocalButton { get; }
+    string ConflictKeepRemoteButton { get; }
+    string ConflictKeepBothButton { get; }
+    string ConflictSkipButton { get; }
+
+    string VersionHistoryButton { get; }
+    string VersionHistoryTitle { get; }
+    string VersionHistorySubtitle { get; }
+    string VersionHistoryCurrentBadge { get; }
+    string VersionHistoryDownloadButton { get; }
+    string VersionHistoryRestoreButton { get; }
+    string VersionHistoryEmpty { get; }
+    string CloseButton { get; }
+
+    string DropZoneUseCurrentJsonButton { get; }
+    string AddAnotherAccountButton { get; }
+    string QuickSwitchAccountTooltip { get; }
+    string NotificationModeLabel { get; }
+    string NotificationModeHint { get; }
+    string NotificationModeAllOption { get; }
+    string NotificationModeMuteSoundOption { get; }
+    string NotificationModeMuteAllOption { get; }
+    string TrayNotificationsMenu { get; }
+    string TrayNotifAll { get; }
+    string TrayNotifMuteSound { get; }
+    string TrayNotifMuteAll { get; }
+    string PairingQrExpiredStatus { get; }
+    string PairingQrExpiredHint { get; }
+    string PairingQrRetryButton { get; }
 }

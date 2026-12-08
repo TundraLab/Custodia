@@ -1,11 +1,11 @@
-# Custódia v4.0.0
+# Custodia v4.1.0 - Native Google Drive Client for Linux
 
 > 🌐 **Language / Idioma:** [🇧🇷 Português](../../README.md) | **🇺🇸 English (current)**
 
-![Custódia by TundraLab - Your files. Always safe.](../images/custodia-promo-en.jpg)
+![Custodia by TundraLab - Native Google Drive Client and Cloud File Hub for Linux.](../images/custodia-promo-en.jpg)
 
-[![Release](https://img.shields.io/badge/Release-v4.0.0-2563EB?style=flat-square&logo=github&labelColor=1D2024)](https://github.com/TundraLab/Custodia/releases)
-[![xUnit Tests](https://img.shields.io/badge/xUnit%20Tests-94%20passed-16A34A?style=flat-square&labelColor=1D2024)](../../tests/Custodia.Tests)
+[![Release](https://img.shields.io/badge/Release-v4.1.0-2563EB?style=flat-square&logo=github&labelColor=1D2024)](https://github.com/TundraLab/Custodia/releases)
+[![xUnit Tests](https://img.shields.io/badge/xUnit%20Tests-155%20passed-16A34A?style=flat-square&labelColor=1D2024)](../../tests/Custodia.Tests)
 [![Linux](https://img.shields.io/badge/Linux-x86__64%20(Installer%20%7C%20.deb%20%7C%20.rpm%20%7C%20.AppImage)-334155?style=flat-square&logo=linux&logoColor=white&labelColor=1D2024)](#installation)
 [![.NET 10](https://img.shields.io/badge/.NET%2010-Avalonia%2011.3.8-3B82F6?style=flat-square&logo=dotnet&logoColor=white&labelColor=1D2024)](https://dotnet.microsoft.com/)
 [![License](https://img.shields.io/badge/License-All%20Rights%20Reserved-475569?style=flat-square&labelColor=1D2024)](../../LICENSE)
@@ -17,14 +17,14 @@
 > **Platform:** Linux `x86_64`  
 > **Goal:** secure and intuitive synchronization with Google Drive
 
-**My files. Always safe.** Native Linux desktop client focused on folder synchronization, local backups, multimedia management, and privacy-first local automation directly with Google Drive.
+**Custodia · Native Google Drive Client for Linux.** *Your files. Always safe.* A privacy-first Linux desktop client featuring our new official visual identity, incremental Delta Sync (`Changes.List`), an on-demand FUSE Virtual Drive (with Shared Drives), native Nautilus and Dolphin integration, interactive conflict resolution, Google Drive version history, `libsecret` AES-256-GCM token vault encryption, E2EE mobile remote control, and a local OpenAPI REST server.
 
 ## Quality
 
-- **Build & distribution:** clean `.NET 10.0` compilation for Linux `x86_64` with native **`.deb`**, **`.rpm`**, **`.AppImage`** packages and a lightweight **`.run`** graphical installer (~30 KB), all verified by SHA-256
-- **Test suite:** **94 xUnit unit & UI tests passing (`0` failures)** covering sync engine, transfer queue & retry, SQLite persistence, OAuth2 account isolation, updater, support diagnostics sanitization, terms/privacy acceptance, and lifecycle emails
+- **Build & distribution:** clean `.NET 10.0` compilation for Linux `x86_64` with native **`.deb`**, **`.rpm`**, **`.AppImage`** packages and a lightweight **`.run`** graphical installer (~30 KB), verified by SHA-256 with built-in OpenPGP signing support
+- **Test suite:** **155 xUnit unit & UI tests passing (`0` failures)** covering sync engine & Delta Sync (`Changes.List`), interactive conflict resolution, Drive revision history, `libsecret`/AES-256-GCM token vault, FUSE Virtual Drive (including Shared Drives), transfer queue & retry, SQLite persistence, OAuth2 account isolation, Nautilus/Dolphin IPC, and E2EE remote control
 - **Primary platform:** Linux `x86_64` (Fedora Workstation/KDE, Pop!_OS GNOME/COSMIC, and KDE Plasma 5/6)
-- **Technical documentation:** live OpenAPI `3.0.3` (`GET /api/v1/openapi.json`), [API.md](API.md), [Custodia-API.en.pdf](Custodia-API.en.pdf), and full history in [CHANGELOG.md](../../CHANGELOG.md)
+- **Technical documentation:** live OpenAPI `3.0.3` (`GET /api/v1/openapi.json`), [API.md](API.md), [Custodia-API.en.pdf](Custodia-API.en.pdf), and full history in [CHANGELOG.en.md](../../CHANGELOG.en.md) ([Português](../../CHANGELOG.md))
 
 ## Documentation
 
@@ -61,7 +61,7 @@
 
 ## Systems and Formats
 
-- Tested on **Fedora**, **Ubuntu**, and **Pop!_OS** (including modest hardware), with support for **GNOME**, **COSMIC**, and **KDE Plasma 5/6** — see the full matrix in **[COMPATIBILITY.md](COMPATIBILITY.md)**.
+- Tested on **Fedora**, **Ubuntu**, and **Pop!_OS** (including modest hardware), with support for **GNOME**, **COSMIC**, and **KDE Plasma 5/6** (see the full matrix in **[COMPATIBILITY.md](COMPATIBILITY.md)**).
 - **Distributed formats:** lightweight graphical installer **`.run`** (~30 KB, pick version and format), native **`.deb`** package (Ubuntu / Debian / Pop!_OS / Linux Mint), native **`.rpm`** package (Fedora / RHEL / openSUSE), and standalone **`.AppImage` (`x86_64`)** with the `.NET 10` runtime bundled, all verified by **SHA-256** (`SHA256SUMS.txt`).
 
 ### System Requirements
@@ -80,23 +80,29 @@
 - **Sharing links and permissions:** generate or revoke shareable Google Drive links (`anyone` view or edit) and invite people by email directly from the app.
 - **Folder customization (color, symbol, and nickname):** customize directly via right-click in **My Files** or on the **Sync Folders** tab, with colors and icons preserved across sessions.
 - **Built-in multimedia preview:** images, videos (including **Google Vids**), audio with built-in player, PDFs with page navigation, Office documents (`DOCX`, `XLSX`, `PPTX`, `ODT`, `ODS`, `ODP`), Google Workspace files, and text/code.
-- **Transfer queue with filters, retry, and persistent resume:** filter by all, uploads, downloads, and failures, retry failed transfers with one click, resume interrupted large uploads (`UploadSessionUri`) and partial downloads (`.tundratmp.*` with HTTP `Range`), and set an optional bandwidth limit.
+- **Transfer queue with filters, retry, and persistent resume:** filter by all, uploads, downloads, and failures, retry failed transfers with one click, resume interrupted large uploads (`UploadSessionUri`) and partial downloads (`.custodiatmp.*` with HTTP `Range`), and set an optional bandwidth limit.
 - **Flexible per-folder sync:** **Two-Way (`PC <-> Drive`)** or **One-Way Backup (`PC -> Drive`)** mode, multiple mappings preserving names and empty subfolders, MD5/SHA256 hash validation, conflict policy, ignore patterns, and continuous real-time local change monitoring.
 - **Safe Trash:** deletions in synced folders send items to Google Drive Trash (or to the system FreeDesktop Trash compatible with GNOME Files and KDE Dolphin); permanent deletion only happens manually inside Trash.
 - **Advanced multi-account management:** dedicated folders per email in `~/.config/custodia/contas/<email>/` (`credentials.json`, `conta.json`, and `pastas-sincronizadas.json`), automatic detection of `client_secret_*.json` in `~/Downloads`, drag-and-drop import in Settings, fast switching, reconnection, and folder preservation when removing/re-adding an account.
-- **Instant auto-save Settings, language, zoom, and sound:** changes in Settings save automatically without a manual Save button, with PT-BR and EN-US, zoom from 100% to 300%, periodic RAM cleaner, and synthesized D-Bus notification sounds.
+- **New visual identity and Material Design 3 UI:** new official Custodia logo across Desktop, installer, and tray, **Dark**, **Light**, or **Automatic (System)** themes, 6 accent colors + **Automatic (GNOME System)**, PT-BR and EN-US, zoom from 100% to 300%, periodic RAM cleaner, and quick notification mute controls (sound only or all notifications).
+- **End-to-end encrypted mobile access (E2EE):** exclusive QR Code pairing with automatic expiration, revocation, and 8-digit PIN via the zero-knowledge relay (`relay.tundralab.com.br`), paired with the TundraLab Android companion app featuring 3 interactive widgets (Compact, Panel, and Cloud) and custom Light/Dark TundraLab artwork.
+- **On-demand Virtual Drive (`~/Custódia`) and Nautilus / Dolphin integration:** browse **My Drive**, **Shared with me**, and **Shared Drives** directly from your Linux file manager without downloading everything locally, complete with live file emblems and context menus.
+- **Interactive conflict resolution and Drive version history:** **Ask before overwriting** policy with a visual side-by-side comparison dialog (size, timestamp, and previews) and a **Version History** modal to download or restore previous Google Drive revisions.
+- **Incremental Delta Sync and native Linux keyring vault:** automatic sync cycles query only real cloud changes (`Changes.List`), while OAuth tokens are encrypted at rest with AES-256-GCM backed by **GNOME Keyring** / **KWallet**.
+- **Relocate local folder without re-downloading and configurable video player:** move a synced folder to another directory without deleting cloud files or re-downloading everything, and pick automatic (MPV/VLC), system default, or custom video playback.
 - **Support and updates on the About tab:** scheduled release check with offline protection, unified Bug / Suggestion form, and optional sanitized diagnostics.
 
 ## Architecture
 
 ```text
-  Desktop UI (Avalonia UI — MVVM, System Tray & Notifications)
+  Desktop UI (Avalonia UI - MVVM, System Tray & Notifications)
                           │
                           ▼
-   Sync Core (Sync Engine, OAuth2, Hashes & Updater)
+   Sync Core (Delta Sync, OAuth2 + Keyring, FUSE & Updater)
      ├──▶ Google Drive API v3 (drive scope directly from the user's machine)
      ├──▶ Local SQLite (~/.local/share/custodia/custodia.db)
-     ├──▶ TundraLab Email Service (contato.tundralab@gmail.com)
+     ├──▶ Zero-knowledge E2EE Relay (relay.tundralab.com.br)
+     ├──▶ Nautilus / Dolphin IPC + FUSE Virtual Drive (~/Custódia)
      └──▶ Local REST API (ASP.NET Core + OpenAPI 3.0.3 on 127.0.0.1:5080)
 ```
 
@@ -142,19 +148,19 @@ A lightweight graphical installer (~30 KB, no AppImage or FUSE required) where y
 
 - **Ubuntu / Debian / Pop!_OS / Linux Mint (`.deb`):**
   ```bash
-  curl -fLO https://github.com/TundraLab/Custodia/releases/latest/download/Custodia-4.0.0_amd64.deb
-  sudo apt install -y ./Custodia-4.0.0_amd64.deb
+  curl -fLO https://github.com/TundraLab/Custodia/releases/latest/download/Custodia-4.1.0_amd64.deb
+  sudo apt install -y ./Custodia-4.1.0_amd64.deb
   ```
 - **Fedora / RHEL / openSUSE (`.rpm`):**
   ```bash
-  curl -fLO https://github.com/TundraLab/Custodia/releases/latest/download/Custodia-4.0.0-1.x86_64.rpm
-  sudo dnf install -y ./Custodia-4.0.0-1.x86_64.rpm
+  curl -fLO https://github.com/TundraLab/Custodia/releases/latest/download/Custodia-4.1.0-1.x86_64.rpm
+  sudo dnf install -y ./Custodia-4.1.0-1.x86_64.rpm
   ```
 - **AppImage (`x86_64`, portable):**
   ```bash
-  curl -fLO https://github.com/TundraLab/Custodia/releases/latest/download/Custodia-4.0.0-x86_64.AppImage
-  chmod +x Custodia-4.0.0-x86_64.AppImage
-  ./Custodia-4.0.0-x86_64.AppImage
+  curl -fLO https://github.com/TundraLab/Custodia/releases/latest/download/Custodia-4.1.0-x86_64.AppImage
+  chmod +x Custodia-4.1.0-x86_64.AppImage
+  ./Custodia-4.1.0-x86_64.AppImage
   ```
 
 #### Terminal installer (`install-custodia.sh`)
@@ -173,7 +179,7 @@ chmod +x install-custodia.sh
   - `./install-custodia.sh --appimage`: downloads, validates `SHA-256`, and installs the user-integrated `.AppImage`.
   - `./install-custodia.sh --download-only`: downloads packages and `SHA256SUMS.txt` into the current directory.
   - `./install-custodia.sh --uninstall`: removes the local or `.rpm` installation while keeping your settings.
-- **AppImage without FUSE:** `./Custodia-4.0.0-x86_64.AppImage --appimage-extract-and-run`
+- **AppImage without FUSE:** `./Custodia-4.1.0-x86_64.AppImage --appimage-extract-and-run`
 - **Optional packages for full preview (PDF, Office, audio, and video):**
   - Fedora: `sudo dnf install poppler-utils ghostscript ffmpeg libreoffice ImageMagick`
   - Pop!_OS / Ubuntu: `sudo apt install poppler-utils ghostscript ffmpeg libreoffice imagemagick`

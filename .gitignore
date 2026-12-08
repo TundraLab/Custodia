@@ -55,3 +55,12 @@ AGENTS.md
 .DS_Store
 Thumbs.db
 Guia-Protecao-Site-Custodia.pdf
+Como-Desinstalar-Relay-Docker-VPS.pdf
+
+# Android build outputs and local SDK paths
+mobile/custodia-android/.gradle/
+mobile/custodia-android/build/
+mobile/custodia-android/app/build/
+mobile/custodia-android/local.properties
+*.apk
+*.aab

@@ -5,11 +5,14 @@ using Microsoft.Extensions.Logging;
 using TundraDrive.Api;
 using TundraDrive.Core.Configuration;
 using TundraDrive.Core.Drive;
+using TundraDrive.Core.Integration;
 using TundraDrive.Core.Notifications;
 using TundraDrive.Core.Persistence;
+using TundraDrive.Core.Remote;
 using TundraDrive.Core.Security;
 using TundraDrive.Core.Sync;
 using TundraDrive.Core.Updates;
+using TundraDrive.Core.VirtualDrive;
 using TundraDrive.Desktop.Localization;
 using TundraDrive.Desktop.Services;
 using TundraDrive.Desktop.ViewModels;
@@ -22,6 +25,27 @@ internal static class Program
     public static void Main(string[] args)
     {
         ConfigureLinuxProcessIdentity("Custodia");
+
+        if (ShellCliArguments.TryParseShellStatus(args, out var statusPath))
+        {
+            var json = FileManagerIpcClient.TryQueryStatusAsync(statusPath).GetAwaiter().GetResult();
+            Console.WriteLine(string.IsNullOrWhiteSpace(json)
+                ? """{"ok":false,"error":"not_running"}"""
+                : json);
+            return;
+        }
+
+        FileManagerActionRequest? pendingShellAction = null;
+        if (ShellCliArguments.TryParseShellAction(args, out var shellAction, out var shellPaths))
+        {
+            var (connected, _) = FileManagerIpcClient.TrySendActionAsync(shellAction, shellPaths).GetAwaiter().GetResult();
+            if (connected)
+            {
+                return;
+            }
+
+            pendingShellAction = new FileManagerActionRequest(shellAction, shellPaths);
+        }
 
         var isInstallerMode = args.Any(a =>
             string.Equals(a, "--installer", StringComparison.OrdinalIgnoreCase) ||
@@ -46,24 +70,26 @@ internal static class Program
         var connectionFactory = services.GetRequiredService<SqliteConnectionFactory>();
         DatabaseInitializer.InitializeAsync(connectionFactory).GetAwaiter().GetResult();
 
-        BuildAvaloniaApp(services, singleInstanceGuard)
+        BuildAvaloniaApp(services, singleInstanceGuard, pendingShellAction)
             .StartWithClassicDesktopLifetime(args);
     }
 
-    public static AppBuilder BuildAvaloniaApp() => BuildAvaloniaApp(null, null);
+    public static AppBuilder BuildAvaloniaApp() => BuildAvaloniaApp(null, null, null);
 
     public static AppBuilder BuildAvaloniaApp(
         IServiceProvider? services,
-        SingleInstanceGuard? singleInstanceGuard = null) =>
+        SingleInstanceGuard? singleInstanceGuard = null,
+        FileManagerActionRequest? pendingShellAction = null) =>
         AppBuilder.Configure(() => new App
             {
                 Services = services,
-                SingleInstance = singleInstanceGuard
+                SingleInstance = singleInstanceGuard,
+                PendingShellAction = pendingShellAction
             })
             .UsePlatformDetect()
             .With(new SkiaOptions
             {
-                MaxGpuResourceSizeBytes = 24 * 1024 * 1024
+                MaxGpuResourceSizeBytes = 128 * 1024 * 1024
             })
             .With(new X11PlatformOptions
             {
@@ -83,7 +109,7 @@ internal static class Program
 
         try
         {
-            // PR_SET_NAME updates /proc/<pid>/comm so Linux system monitors display "TundraDrive".
+            // PR_SET_NAME updates /proc/<pid>/comm so Linux system monitors display "Custodia".
             const int prSetName = 15;
             prctl(prSetName, processName, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
         }
@@ -125,6 +151,14 @@ internal static class Program
         services.AddSingleton<IDriveSyncService, DriveSyncService>();
 
         services.AddSingleton<IEmbeddedApiServer, EmbeddedApiServer>();
+        services.AddSingleton<IRemoteDeviceStore, JsonRemoteDeviceStore>();
+        services.AddSingleton<RemoteCommandDispatcher>();
+        services.AddSingleton<IRemoteControlService, RemoteControlClientService>();
+        services.AddSingleton<IVirtualDriveService, LinuxVirtualDriveService>();
+        services.AddSingleton<FileManagerStatusResolver>();
+        services.AddSingleton<IFileManagerIntegrationService, LinuxFileManagerIntegrationService>();
+        services.AddSingleton<FileManagerActionHandler>();
+        services.AddSingleton<FileManagerIpcServer>();
 
         services.AddSingleton<AccountsViewModel>();
         services.AddSingleton<FileHubViewModel>();
@@ -133,6 +167,7 @@ internal static class Program
         services.AddSingleton<TransferQueueViewModel>();
         services.AddSingleton<ActivityLogsViewModel>();
         services.AddSingleton<SettingsViewModel>();
+        services.AddSingleton<PhoneLinkViewModel>();
         services.AddSingleton<AboutViewModel>();
         services.AddSingleton<MainWindowViewModel>();
 

@@ -679,6 +679,47 @@ public sealed class SqliteSyncStateRepository : ISyncStateRepository, ITransferR
             cancellationToken: cancellationToken));
     }
 
+    public async Task<string?> GetSyncMetadataAsync(
+        string key,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            return null;
+        }
+
+        await using var connection = await _connectionFactory.CreateOpenConnectionAsync(cancellationToken);
+        return await connection.QuerySingleOrDefaultAsync<string?>(new CommandDefinition(
+            "SELECT meta_value FROM sync_metadata WHERE meta_key = @Key;",
+            new { Key = key },
+            cancellationToken: cancellationToken));
+    }
+
+    public async Task SetSyncMetadataAsync(
+        string key,
+        string value,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            return;
+        }
+
+        using var writeLock = await _connectionFactory.AcquireWriteLockAsync(cancellationToken);
+        await using var connection = await _connectionFactory.CreateOpenConnectionAsync(cancellationToken);
+        const string sql = """
+            INSERT INTO sync_metadata (meta_key, meta_value, updated_at_utc)
+            VALUES (@Key, @Value, @UpdatedAtUtc)
+            ON CONFLICT(meta_key) DO UPDATE SET
+                meta_value = excluded.meta_value,
+                updated_at_utc = excluded.updated_at_utc;
+            """;
+        await connection.ExecuteAsync(new CommandDefinition(
+            sql,
+            new { Key = key, Value = value ?? string.Empty, UpdatedAtUtc = DateTimeOffset.UtcNow },
+            cancellationToken: cancellationToken));
+    }
+
     private sealed class AccountRow
     {
         public string Id { get; set; } = string.Empty;

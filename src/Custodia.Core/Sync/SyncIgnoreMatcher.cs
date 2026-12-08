@@ -14,7 +14,8 @@ public static class SyncIgnoreMatcher
         var normalized = relativePath.Replace('\\', '/').TrimStart('/');
         var fileName = Path.GetFileName(normalized);
 
-        if (fileName.Contains(".tundratmp.", StringComparison.OrdinalIgnoreCase))
+        if (fileName.Contains(".custodiatmp.", StringComparison.OrdinalIgnoreCase) ||
+            fileName.Contains(".tundratmp.", StringComparison.OrdinalIgnoreCase))
         {
             return true;
         }
@@ -28,19 +29,38 @@ public static class SyncIgnoreMatcher
                 continue;
             }
 
-            var pattern = rawPattern.Trim().Replace('\\', '/');
+            var pattern = rawPattern.Trim().Replace('\\', '/').TrimStart('/');
             if (pattern.EndsWith("/*", StringComparison.Ordinal))
             {
-                var dirName = pattern[..^2];
-                if (segments.Any(s => string.Equals(s, dirName, StringComparison.OrdinalIgnoreCase)))
+                pattern = pattern[..^2];
+            }
+            else if (pattern.EndsWith("/", StringComparison.Ordinal))
+            {
+                pattern = pattern[..^1];
+            }
+
+            if (string.IsNullOrWhiteSpace(pattern))
+            {
+                continue;
+            }
+
+            if (!pattern.Contains('/'))
+            {
+                // Single-segment pattern matches file names, folder names, or any ancestor segment.
+                if (segments.Any(s => FileSystemName.MatchesSimpleExpression(pattern, s, ignoreCase: true)))
                 {
                     return true;
                 }
             }
-            else if (FileSystemName.MatchesSimpleExpression(pattern, fileName, ignoreCase: true) ||
-                     FileSystemName.MatchesSimpleExpression(pattern, normalized, ignoreCase: true))
+            else
             {
-                return true;
+                if (FileSystemName.MatchesSimpleExpression(pattern, normalized, ignoreCase: true) ||
+                    normalized.StartsWith(pattern + "/", StringComparison.OrdinalIgnoreCase) ||
+                    normalized.Contains("/" + pattern + "/", StringComparison.OrdinalIgnoreCase) ||
+                    normalized.EndsWith("/" + pattern, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
             }
         }
 

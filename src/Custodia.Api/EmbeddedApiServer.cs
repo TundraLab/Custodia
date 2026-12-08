@@ -4,6 +4,7 @@ using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using TundraDrive.Api.Contracts;
 using TundraDrive.Core.Configuration;
@@ -82,75 +83,95 @@ public sealed class EmbeddedApiServer : IEmbeddedApiServer
             ? _settingsService.Current.EmbeddedApiPort
             : 5080;
 
-        try
+        await Task.Run(async () =>
         {
-            var expectedToken = GetOrCreateApiToken();
-
-            var builder = WebApplication.CreateBuilder();
-            builder.Logging.ClearProviders();
-
-            // Loopback only (127.0.0.1)
-            builder.WebHost.ConfigureKestrel(options =>
+            try
             {
-                options.Listen(IPAddress.Loopback, _boundPort);
-            });
+                var expectedToken = GetOrCreateApiToken();
 
-            var app = builder.Build();
-
-            // Protect against DNS rebinding and cross-site browser CSRF while keeping local scripts/agents working
-            app.Use(async (context, next) =>
-            {
-                var hostHeader = context.Request.Headers.Host.FirstOrDefault();
-                var originHeader = context.Request.Headers.Origin.FirstOrDefault();
-                var refererHeader = context.Request.Headers.Referer.FirstOrDefault();
-                var secFetchSite = context.Request.Headers["Sec-Fetch-Site"].FirstOrDefault();
-                if (!IsAllowedLoopbackRequest(hostHeader, originHeader, refererHeader, secFetchSite))
+                // Pin ASP.NET Core content root to a private empty folder and disable config reload watchers
+                // so startup never creates inotify watches on $HOME or walks into ~/Custodia.
+                var apiContentRoot = Path.Combine(AppPaths.DataDirectory, "api-root");
+                PosixPermissionHelper.EnsurePrivateDirectory(apiContentRoot);
+                var builder = WebApplication.CreateBuilder(new WebApplicationOptions
                 {
-                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                    await context.Response.WriteAsJsonAsync(new
-                    {
-                        error = "Forbidden: only local loopback requests are permitted."
-                    });
-                    return;
-                }
-
-                // Allow unauthenticated OpenAPI schema discovery on loopback; require Bearer/API-key token for all other routes
-                var isOpenApiDiscovery = HttpMethods.IsGet(context.Request.Method) &&
-                    string.Equals(context.Request.Path.Value, "/api/v1/openapi.json", StringComparison.OrdinalIgnoreCase);
-                if (!isOpenApiDiscovery)
+                    ContentRootPath = apiContentRoot,
+                    WebRootPath = apiContentRoot,
+                    Args = ["--hostBuilder:reloadConfigOnChange=false"]
+                });
+                for (var i = builder.Configuration.Sources.Count - 1; i >= 0; i--)
                 {
-                    var activeToken = _cachedToken ?? expectedToken;
-                    var authHeader = context.Request.Headers.Authorization.FirstOrDefault();
-                    var apiKeyHeader = context.Request.Headers["X-Api-Key"].FirstOrDefault();
-                    if (!IsAuthorizedApiRequest(activeToken, authHeader, apiKeyHeader))
+                    if (builder.Configuration.Sources[i] is FileConfigurationSource)
                     {
-                        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                        context.Response.Headers.WWWAuthenticate = "Bearer";
-                        await context.Response.WriteAsJsonAsync(new
-                        {
-                            error = $"Unauthorized: provide a valid Bearer token (stored with 0600 permissions at {ApiTokenFilePath})."
-                        });
-                        return;
+                        builder.Configuration.Sources.RemoveAt(i);
                     }
                 }
 
-                await next();
-            });
+                builder.Logging.ClearProviders();
 
-            MapEndpoints(app);
+                // Loopback only (127.0.0.1)
+                builder.WebHost.ConfigureKestrel(options =>
+                {
+                    options.Listen(IPAddress.Loopback, _boundPort);
+                });
 
-            await app.StartAsync(cancellationToken);
-            _app = app;
-            IsRunning = true;
-            LastError = null;
-            _logger.LogInformation("Embedded local REST API listening on {Address}.", BoundAddress);
-        }
-        catch (Exception ex)
-        {
-            LastError = ex.Message;
-            IsRunning = false;
-            _logger.LogError(ex, "Failed to start embedded REST API on {Address}.", BoundAddress);
-        }
+                var app = builder.Build();
+
+                // Protect against DNS rebinding and cross-site browser CSRF while keeping local scripts/agents working
+                app.Use(async (context, next) =>
+                {
+                    var hostHeader = context.Request.Headers.Host.FirstOrDefault();
+                    var originHeader = context.Request.Headers.Origin.FirstOrDefault();
+                    var refererHeader = context.Request.Headers.Referer.FirstOrDefault();
+                    var secFetchSite = context.Request.Headers["Sec-Fetch-Site"].FirstOrDefault();
+                    if (!IsAllowedLoopbackRequest(hostHeader, originHeader, refererHeader, secFetchSite))
+                    {
+                        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                        await context.Response.WriteAsJsonAsync(new
+                        {
+                            error = "Forbidden: only local loopback requests are permitted."
+                        });
+                        return;
+                    }
+
+                    // Allow unauthenticated OpenAPI schema discovery on loopback; require Bearer/API-key token for all other routes
+                    var isOpenApiDiscovery = HttpMethods.IsGet(context.Request.Method) &&
+                        string.Equals(context.Request.Path.Value, "/api/v1/openapi.json", StringComparison.OrdinalIgnoreCase);
+                    if (!isOpenApiDiscovery)
+                    {
+                        var activeToken = _cachedToken ?? expectedToken;
+                        var authHeader = context.Request.Headers.Authorization.FirstOrDefault();
+                        var apiKeyHeader = context.Request.Headers["X-Api-Key"].FirstOrDefault();
+                        if (!IsAuthorizedApiRequest(activeToken, authHeader, apiKeyHeader))
+                        {
+                            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                            context.Response.Headers.WWWAuthenticate = "Bearer";
+                            await context.Response.WriteAsJsonAsync(new
+                            {
+                                error = $"Unauthorized: provide a valid Bearer token (stored with 0600 permissions at {ApiTokenFilePath})."
+                            });
+                            return;
+                        }
+                    }
+
+                    await next();
+                });
+
+                MapEndpoints(app);
+
+                await app.StartAsync(cancellationToken).ConfigureAwait(false);
+                _app = app;
+                IsRunning = true;
+                LastError = null;
+                _logger.LogInformation("Embedded local REST API listening on {Address}.", BoundAddress);
+            }
+            catch (Exception ex)
+            {
+                LastError = ex.Message;
+                IsRunning = false;
+                _logger.LogError(ex, "Failed to start embedded REST API on {Address}.", BoundAddress);
+            }
+        }, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task StopAsync(CancellationToken cancellationToken = default)

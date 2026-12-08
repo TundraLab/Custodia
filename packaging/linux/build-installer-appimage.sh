@@ -25,14 +25,14 @@ mkdir -p "${APPDIR}/usr/bin" \
 cp -f "${SRC_INSTALLER}" "${APPDIR}/usr/bin/custodia-installer.py"
 chmod 755 "${APPDIR}/usr/bin/custodia-installer.py"
 
-if [[ -f "${ASSETS_DIR}/custodia-icon.png" ]]; then
-  cp -f "${ASSETS_DIR}/custodia-icon.png" "${APPDIR}/custodia-installer.png"
-  cp -f "${ASSETS_DIR}/custodia-icon.png" "${APPDIR}/usr/share/icons/hicolor/256x256/apps/custodia-installer.png"
-  cp -f "${ASSETS_DIR}/custodia-icon.png" "${APPDIR}/usr/share/icons/hicolor/256x256/apps/com.tundralab.CustodiaInstaller.png"
+if [[ -f "${ASSETS_DIR}/logo_c.png" ]]; then
+  cp -f "${ASSETS_DIR}/logo_c.png" "${APPDIR}/custodia-installer.png"
+  cp -f "${ASSETS_DIR}/logo_c.png" "${APPDIR}/usr/share/icons/hicolor/256x256/apps/custodia-installer.png"
+  cp -f "${ASSETS_DIR}/logo_c.png" "${APPDIR}/usr/share/icons/hicolor/256x256/apps/com.tundralab.CustodiaInstaller.png"
 fi
-if [[ -f "${ASSETS_DIR}/custodia-icon.svg" ]]; then
-  cp -f "${ASSETS_DIR}/custodia-icon.svg" "${APPDIR}/usr/share/icons/hicolor/scalable/apps/custodia-installer.svg"
-  cp -f "${ASSETS_DIR}/custodia-icon.svg" "${APPDIR}/usr/share/icons/hicolor/scalable/apps/com.tundralab.CustodiaInstaller.svg"
+if [[ -f "${ASSETS_DIR}/logo_c.svg" ]]; then
+  cp -f "${ASSETS_DIR}/logo_c.svg" "${APPDIR}/usr/share/icons/hicolor/scalable/apps/custodia-installer.svg"
+  cp -f "${ASSETS_DIR}/logo_c.svg" "${APPDIR}/usr/share/icons/hicolor/scalable/apps/com.tundralab.CustodiaInstaller.svg"
 fi
 if [[ -f "${SITE_BANNER}" ]]; then
   cp -f "${SITE_BANNER}" "${APPDIR}/custodia-banner.jpg"

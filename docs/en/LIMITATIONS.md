@@ -2,7 +2,7 @@
 
 > 🌐 **Language / Idioma:** [🇧🇷 Português](../LIMITATIONS.md) | **🇺🇸 English (current)**
 
-This page documents specific behaviors, default exclusions, and technical boundaries of **Custódia (`v4.0.0`)** so you know exactly how your files are handled.
+This page documents specific behaviors, default exclusions, and technical boundaries of **Custódia (`v4.1.0`)** so you know exactly how your files are handled.
 
 ---
 
@@ -34,8 +34,8 @@ To avoid uploading transient browser/editor files and huge build trees, `AppSett
 
 ## 4. Shared Drives and "Shared with me"
 
-- Local folder synchronization targets folders inside **My Drive**.
-- The **Shared with me** tab lets you browse and download shared items directly from the app without automatic organization-wide **Shared Drives** admin sync.
+- The on-demand FUSE virtual drive (`~/Custódia`) exposes **Shared drives** with direct read/write access alongside **My Drive** and **Shared with me**.
+- Local mapped folder sync targets your chosen **My Drive** folders using incremental delta sync via Google Drive `Changes.List` (`SupportsAllDrives`).
 
 ---
 

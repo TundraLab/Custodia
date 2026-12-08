@@ -7,8 +7,10 @@ using CommunityToolkit.Mvvm.Input;
 using TundraDrive.Api;
 using TundraDrive.Core.Configuration;
 using TundraDrive.Core.Models;
+using TundraDrive.Core.Remote;
 using TundraDrive.Core.Security;
 using TundraDrive.Core.Sync;
+using TundraDrive.Core.VirtualDrive;
 using TundraDrive.Desktop.Converters;
 using TundraDrive.Desktop.Localization;
 using TundraDrive.Desktop.Services;
@@ -22,8 +24,10 @@ public sealed partial class SettingsAccountItemViewModel : ObservableObject
     public string EmailAddress { get; }
     public string QuotaSummary { get; }
     public bool IsActive { get; }
-    public bool CanSwitch => !IsActive;
+    public bool IsSessionExpired { get; }
+    public bool CanSwitch => !IsActive && !IsSessionExpired;
     public string ActiveBadgeText { get; }
+    public string ExpiredBadgeText { get; }
     public string JsonBadgeText { get; }
     public IBrush JsonBadgeBgBrush { get; }
     public IBrush JsonBadgeFgBrush { get; }
@@ -39,6 +43,7 @@ public sealed partial class SettingsAccountItemViewModel : ObservableObject
     public IAsyncRelayCommand ReplaceJsonCommand { get; }
     public IAsyncRelayCommand OpenFolderCommand { get; }
     public IAsyncRelayCommand RevokeCommand { get; }
+    public ILocalizationService Loc { get; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasAvatar))]
@@ -49,6 +54,7 @@ public sealed partial class SettingsAccountItemViewModel : ObservableObject
     public SettingsAccountItemViewModel(
         DriveAccount account,
         bool isActive,
+        bool isSessionExpired,
         CredentialsFileMetadata? jsonMeta,
         string accountFolderPath,
         ILocalizationService loc,
@@ -59,6 +65,7 @@ public sealed partial class SettingsAccountItemViewModel : ObservableObject
         Func<string, Task> onRevoke)
     {
         Id = account.Id;
+        Loc = loc;
         DisplayName = string.IsNullOrWhiteSpace(account.DisplayName) ? account.EmailAddress : account.DisplayName;
         EmailAddress = account.EmailAddress;
         var limitText = account.Quota.LimitBytes > 0
@@ -66,6 +73,7 @@ public sealed partial class SettingsAccountItemViewModel : ObservableObject
             : loc.Text("Unlimited");
         QuotaSummary = loc.Format("QuotaUsageFmt", UiConverters.FormatBytes(account.Quota.UsageBytes), limitText);
         IsActive = isActive;
+        IsSessionExpired = isSessionExpired;
 
         if (jsonMeta is null)
         {
@@ -95,6 +103,7 @@ public sealed partial class SettingsAccountItemViewModel : ObservableObject
 
         AccountFolderDisplay = CompactHomePath(accountFolderPath);
         ActiveBadgeText = loc.Text("ActiveAccountBadge");
+        ExpiredBadgeText = loc.Text("AccountExpiredBadge");
         SwitchButtonText = loc.Text("SwitchToAccountButton");
         ReconnectButtonText = loc.Text("ReconnectAccountButton");
         ReplaceJsonButtonText = loc.Text("ReplaceAccountJsonButton");
@@ -133,6 +142,50 @@ public sealed partial class SettingsAccountItemViewModel : ObservableObject
     }
 }
 
+public sealed class RemotePairedDeviceItemViewModel
+{
+    public RemotePairedDeviceItemViewModel(
+        string deviceId,
+        string deviceName,
+        string metaText,
+        string revokeLabel,
+        IAsyncRelayCommand revokeCommand,
+        bool isTablet = false,
+        string deviceKindLabel = "")
+    {
+        DeviceId = deviceId;
+        DeviceName = deviceName;
+        MetaText = metaText;
+        RevokeLabel = revokeLabel;
+        RevokeCommand = revokeCommand;
+        IsTablet = isTablet;
+        DeviceKindLabel = deviceKindLabel;
+    }
+
+    public string DeviceId { get; }
+    public string DeviceName { get; }
+    public string MetaText { get; }
+    public string RevokeLabel { get; }
+    public bool IsTablet { get; }
+    public string DeviceKindLabel { get; }
+    public IAsyncRelayCommand RevokeCommand { get; }
+
+    public static bool DetectIsTablet(string? deviceName)
+    {
+        if (string.IsNullOrWhiteSpace(deviceName))
+        {
+            return false;
+        }
+
+        return deviceName.Contains("SM-X", StringComparison.OrdinalIgnoreCase) ||
+               deviceName.Contains("SM-T", StringComparison.OrdinalIgnoreCase) ||
+               deviceName.Contains("SM-P", StringComparison.OrdinalIgnoreCase) ||
+               deviceName.Contains("Tab", StringComparison.OrdinalIgnoreCase) ||
+               deviceName.Contains("Pad", StringComparison.OrdinalIgnoreCase) ||
+               deviceName.Contains("Lenovo TB", StringComparison.OrdinalIgnoreCase);
+    }
+}
+
 public sealed partial class SettingsViewModel : ViewModelBase
 {
     private readonly IAppSettingsService _settingsService;
@@ -143,6 +196,9 @@ public sealed partial class SettingsViewModel : ViewModelBase
     private readonly IDriveSyncService _syncService;
     private readonly MemoryCleanerService _memoryCleaner;
     private readonly NotificationSoundService? _soundService;
+    private readonly IFileManagerIntegrationService? _fileManagerIntegration;
+    private readonly IVirtualDriveService? _virtualDrive;
+    private readonly IRemoteControlService? _remoteControl;
     private CancellationTokenSource? _saveFeedbackCts;
     private CancellationTokenSource? _reloadFeedbackCts;
     private CancellationTokenSource? _autoSaveCts;
@@ -154,13 +210,15 @@ public sealed partial class SettingsViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(IsGeneralTab))]
     [NotifyPropertyChangedFor(nameof(IsAccountsTab))]
     [NotifyPropertyChangedFor(nameof(IsSyncTab))]
+    [NotifyPropertyChangedFor(nameof(IsRemoteTab))]
     [NotifyPropertyChangedFor(nameof(IsApiTab))]
     private int _selectedSettingsTabIndex;
 
     public bool IsGeneralTab => SelectedSettingsTabIndex == 0;
     public bool IsAccountsTab => SelectedSettingsTabIndex == 1;
     public bool IsSyncTab => SelectedSettingsTabIndex == 2;
-    public bool IsApiTab => SelectedSettingsTabIndex == 3;
+    public bool IsRemoteTab => SelectedSettingsTabIndex == 3;
+    public bool IsApiTab => SelectedSettingsTabIndex == 4;
 
     [RelayCommand]
     private void SelectGeneralTab() => SelectedSettingsTabIndex = 0;
@@ -172,7 +230,10 @@ public sealed partial class SettingsViewModel : ViewModelBase
     private void SelectSyncTab() => SelectedSettingsTabIndex = 2;
 
     [RelayCommand]
-    private void SelectApiTab() => SelectedSettingsTabIndex = 3;
+    private void SelectRemoteTab() => SelectedSettingsTabIndex = 3;
+
+    [RelayCommand]
+    private void SelectApiTab() => SelectedSettingsTabIndex = 4;
 
     [ObservableProperty]
     private int _selectedLanguageIndex;
@@ -201,6 +262,11 @@ public sealed partial class SettingsViewModel : ViewModelBase
     private bool _notificationSoundEnabled = true;
 
     [ObservableProperty]
+    private int _selectedNotificationModeIndex;
+
+    private bool _isSyncingNotificationMode;
+
+    [ObservableProperty]
     private int _selectedNotificationSoundIndex;
 
     [ObservableProperty]
@@ -220,6 +286,54 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
     [ObservableProperty]
     private bool _isAutostartSupported;
+
+    [ObservableProperty]
+    private bool _nautilusIntegrationEnabled = true;
+
+    [ObservableProperty]
+    private bool _dolphinIntegrationEnabled = true;
+
+    [ObservableProperty]
+    private bool _fileManagerBookmarksEnabled = true;
+
+    [ObservableProperty]
+    private bool _virtualDriveEnabled = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsCustomVideoPlayerSelected))]
+    private int _selectedVideoPlayerIndex;
+
+    [ObservableProperty]
+    private string _customVideoPlayerCommand = string.Empty;
+
+    public bool IsCustomVideoPlayerSelected =>
+        SelectedVideoPlayerIndex >= 0 &&
+        SelectedVideoPlayerIndex < VideoPlayerOptions.Count &&
+        string.Equals(
+            VideoPlayerOptions[SelectedVideoPlayerIndex].Id,
+            VideoPlayerLauncher.CustomPlayerId,
+            StringComparison.OrdinalIgnoreCase);
+
+    [ObservableProperty]
+    private string _virtualDriveStatusText = string.Empty;
+
+    [ObservableProperty]
+    private bool _isVirtualDriveMounted;
+
+    [ObservableProperty]
+    private string _nautilusIntegrationStatusText = string.Empty;
+
+    [ObservableProperty]
+    private string _dolphinIntegrationStatusText = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFileManagerFeedback))]
+    private string _fileManagerFeedbackText = string.Empty;
+
+    [ObservableProperty]
+    private bool _isApplyingFileManagerIntegration;
+
+    public bool HasFileManagerFeedback => !string.IsNullOrWhiteSpace(FileManagerFeedbackText);
 
     [ObservableProperty]
     private decimal? _syncIntervalSeconds = 120;
@@ -249,6 +363,209 @@ public sealed partial class SettingsViewModel : ViewModelBase
     private decimal? _embeddedApiPort = 5080;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanGeneratePairingQr))]
+    private bool _remoteControlEnabled;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanGeneratePairingQr))]
+    private string _remoteRelayUrl = string.Empty;
+
+    [ObservableProperty]
+    private string _remoteHostName = string.Empty;
+
+    [ObservableProperty]
+    private string _remoteConnectionStatusText = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPairingQrCode))]
+    [NotifyPropertyChangedFor(nameof(HasActivePairingUri))]
+    [NotifyPropertyChangedFor(nameof(IsQrStageVisible))]
+    [NotifyPropertyChangedFor(nameof(IsPinStageVisible))]
+    [NotifyPropertyChangedFor(nameof(IsExpiredQrStageVisible))]
+    private Bitmap? _pairingQrBitmap;
+
+    [ObservableProperty]
+    private Bitmap? _zoomedQrBitmap;
+
+    [ObservableProperty]
+    private bool _isQrZoomed;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasActivePairingUri))]
+    [NotifyPropertyChangedFor(nameof(IsQrStageVisible))]
+    [NotifyPropertyChangedFor(nameof(IsPinStageVisible))]
+    [NotifyPropertyChangedFor(nameof(IsExpiredQrStageVisible))]
+    private bool _isPairingQrExpired;
+
+    private DateTimeOffset? _pairingQrExpiresAtUtc;
+    private DispatcherTimer? _pairingExpiryTimer;
+
+    [ObservableProperty]
+    private bool _isRemoteConsentDialogOpen;
+
+    [ObservableProperty]
+    private bool _remoteControlConsentAccepted;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowAccountDropZoneCard))]
+    private bool _isAddAccountDropZoneOpen;
+
+    [ObservableProperty]
+    private string _stagedAccountJsonPath = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasStagedAccountFile))]
+    private string _stagedAccountFileName = string.Empty;
+
+    [ObservableProperty]
+    private string _stagedAccountFileSize = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanConnectStagedAccount))]
+    [NotifyPropertyChangedFor(nameof(DropZoneStrokeBrush))]
+    private bool _isStagedAccountJsonValid;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DropZoneStrokeBrush))]
+    private bool _isStagedAccountJsonError;
+
+    [ObservableProperty]
+    private string _stagedAccountValidationMessage = string.Empty;
+
+    public bool ShowAccountDropZoneCard => IsAddAccountDropZoneOpen || !HasConnectedAccounts;
+    public bool HasStagedAccountFile => !string.IsNullOrWhiteSpace(StagedAccountFileName);
+    public bool CanConnectStagedAccount => IsStagedAccountJsonValid && !IsCredentialsBusy;
+    public IBrush DropZoneStrokeBrush => IsCredentialsDragOver
+        ? ThemeAccentService.ResolveThemeBrush("#A8C7FA", "#0B57D0")
+        : IsStagedAccountJsonValid
+            ? ThemeAccentService.ResolveThemeBrush("#6DD58C", "#146C2E")
+            : IsStagedAccountJsonError
+                ? ThemeAccentService.ResolveThemeBrush("#F28B82", "#B3261E")
+                : ThemeAccentService.ResolveThemeBrush("#44474F", "#C4C6D0");
+
+    [ObservableProperty]
+    private bool _isPrivacyDetailsExpanded;
+
+    [ObservableProperty]
+    private bool _isApiEndpointsExpanded;
+
+    [RelayCommand]
+    private void ToggleApiEndpoints() => IsApiEndpointsExpanded = !IsApiEndpointsExpanded;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPairingPinRevealed))]
+    [NotifyPropertyChangedFor(nameof(IsQrStageVisible))]
+    [NotifyPropertyChangedFor(nameof(IsPinStageVisible))]
+    [NotifyPropertyChangedFor(nameof(IsExpiredQrStageVisible))]
+    private bool _isPairingQrScanned;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsQrStageVisible))]
+    [NotifyPropertyChangedFor(nameof(IsPinStageVisible))]
+    [NotifyPropertyChangedFor(nameof(IsExpiredQrStageVisible))]
+    private bool _isPairingScanTransitionVisible;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPairingPinRevealed))]
+    [NotifyPropertyChangedFor(nameof(IsQrStageVisible))]
+    [NotifyPropertyChangedFor(nameof(IsPinStageVisible))]
+    [NotifyPropertyChangedFor(nameof(IsExpiredQrStageVisible))]
+    private bool _isManualPinRevealed;
+
+    [ObservableProperty]
+    private string _pairingScannedBannerText = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsQrStageVisible))]
+    [NotifyPropertyChangedFor(nameof(IsPinStageVisible))]
+    [NotifyPropertyChangedFor(nameof(IsExpiredQrStageVisible))]
+    private bool _isPairingSuccessBannerVisible;
+
+    [ObservableProperty]
+    private string _pairingSuccessBannerText = string.Empty;
+
+    [ObservableProperty]
+    private string _pairingQrHintText = string.Empty;
+
+    [ObservableProperty]
+    private string _currentPairingQrUri = string.Empty;
+
+    [ObservableProperty]
+    private string _currentExclusiveQrToken = string.Empty;
+
+    [ObservableProperty]
+    private string _verificationPinDisplay = string.Empty;
+
+    [ObservableProperty]
+    private bool _isPreviewPairingMode;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRemotePairingFeedback))]
+    private string _remotePairingFeedbackText = string.Empty;
+
+    public bool HasPairingQrCode => PairingQrBitmap is not null;
+    public bool HasActivePairingUri => HasPairingQrCode && !IsPairingQrExpired;
+    public bool IsPairingPinRevealed => IsPairingQrScanned || IsManualPinRevealed;
+    public bool IsQrStageVisible => HasPairingQrCode && !IsPairingQrExpired && !IsPairingScanTransitionVisible && !IsPairingPinRevealed && !IsPairingSuccessBannerVisible;
+    public bool IsPinStageVisible => HasPairingQrCode && !IsPairingQrExpired && !IsPairingScanTransitionVisible && IsPairingPinRevealed && !IsPairingSuccessBannerVisible;
+    public bool IsExpiredQrStageVisible => HasPairingQrCode && IsPairingQrExpired && !IsPairingSuccessBannerVisible;
+    public bool HasRemotePairingFeedback => !string.IsNullOrWhiteSpace(RemotePairingFeedbackText);
+    public bool HasPairedRemoteDevices => PairedRemoteDevices.Count > 0;
+    public bool HasMultiplePairedRemoteDevices => PairedRemoteDevices.Count > 1;
+    public bool CanGeneratePairingQr =>
+        RemoteControlEnabled &&
+        RemoteCrypto.TryNormalizeRelayUrls(RemoteCrypto.ResolveRelayUrl(RemoteRelayUrl), out _, out _, out _);
+    public string DefaultHostNameWatermark => Environment.MachineName;
+    public Action? OpenPhoneTabCallback { get; set; }
+
+    [RelayCommand]
+    private void OpenPhoneTab() => OpenPhoneTabCallback?.Invoke();
+
+    [RelayCommand]
+    private async Task AcceptRemoteConsentAsync()
+    {
+        RemoteControlConsentAccepted = true;
+        IsRemoteConsentDialogOpen = false;
+        _suppressAutoSave = true;
+        RemoteControlEnabled = true;
+        _suppressAutoSave = false;
+        await SaveSettingsAsync();
+    }
+
+    [RelayCommand]
+    private void CancelRemoteConsent()
+    {
+        IsRemoteConsentDialogOpen = false;
+    }
+
+    [RelayCommand]
+    private void OpenRelayInfoUrl()
+    {
+        try
+        {
+            var psi = new System.Diagnostics.ProcessStartInfo("https://relay.tundralab.com.br/")
+            {
+                UseShellExecute = true
+            };
+            if (OperatingSystem.IsLinux())
+            {
+                psi = new System.Diagnostics.ProcessStartInfo("xdg-open")
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+                psi.ArgumentList.Add("https://relay.tundralab.com.br/");
+            }
+            System.Diagnostics.Process.Start(psi);
+        }
+        catch
+        {
+        }
+    }
+
+    public ObservableCollection<RemotePairedDeviceItemViewModel> PairedRemoteDevices { get; } = [];
+
+    [ObservableProperty]
     private bool _autoMemoryCleanupEnabled = true;
 
     [ObservableProperty]
@@ -265,6 +582,18 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
     [ObservableProperty]
     private string _ignorePatternsText = string.Empty;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AddIgnorePatternCommand))]
+    private string _newIgnorePatternText = string.Empty;
+
+    public ObservableCollection<string> IgnorePatternItems { get; } = [];
+
+    public bool HasIgnorePatterns => IgnorePatternItems.Count > 0;
+
+    public bool CanAddIgnorePattern => !string.IsNullOrWhiteSpace(NewIgnorePatternText);
+
+    private bool _isSyncingIgnorePatterns;
 
     [ObservableProperty]
     private string _apiEndpointStatus = string.Empty;
@@ -329,8 +658,29 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CredentialsStatusBadgeText))]
+    [NotifyPropertyChangedFor(nameof(CredentialsSimpleBadgeText))]
+    [NotifyPropertyChangedFor(nameof(CredentialsSimpleHintText))]
+    [NotifyPropertyChangedFor(nameof(SelectOrReplaceJsonButtonText))]
     [NotifyPropertyChangedFor(nameof(CanRevokeCredentialsJson))]
+    [NotifyPropertyChangedFor(nameof(CanConnectWithCurrentJsonInDropZone))]
     private bool _hasCredentialsJson;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CredentialsDropBorderBrush))]
+    [NotifyPropertyChangedFor(nameof(DropZoneStrokeBrush))]
+    private bool _isCredentialsDragOver;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasExpiredAccountAlert))]
+    private string _expiredAccountAlertText = string.Empty;
+
+    public bool HasExpiredAccountAlert => !string.IsNullOrWhiteSpace(ExpiredAccountAlertText);
+    public string CredentialsSimpleBadgeText => HasCredentialsJson ? Loc.CredentialsConfiguredBadge : Loc.CredentialsPendingBadge;
+    public string CredentialsSimpleHintText => HasCredentialsJson ? Loc.CredentialsSimpleHintReady : Loc.CredentialsSimpleHintMissing;
+    public string SelectOrReplaceJsonButtonText => HasCredentialsJson ? Loc.CredentialsReplaceJsonButton : Loc.CredentialsSelectJsonButton;
+    public IBrush CredentialsDropBorderBrush => IsCredentialsDragOver
+        ? ThemeAccentService.ResolveThemeBrush("#A8C7FA", "#0B57D0")
+        : ThemeAccentService.ResolveThemeBrush("#44474F", "#C4C6D0");
 
     [ObservableProperty]
     private string _credentialsJsonStatusText = string.Empty;
@@ -382,6 +732,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanRevokeCredentialsJson))]
+    [NotifyPropertyChangedFor(nameof(CanConnectWithCurrentJsonInDropZone))]
     private bool _isCredentialsBusy;
 
     [ObservableProperty]
@@ -411,10 +762,17 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasConnectedAccounts))]
+    [NotifyPropertyChangedFor(nameof(ShowAccountDropZoneCard))]
+    [NotifyPropertyChangedFor(nameof(ConnectAccountSettingsButtonText))]
+    [NotifyPropertyChangedFor(nameof(CanConnectWithCurrentJsonInDropZone))]
     private int _connectedAccountsCount;
 
     public bool HasConnectedAccounts => ConnectedAccountsCount > 0;
     public bool CanRevokeCredentialsJson => HasCredentialsJson && !IsCredentialsBusy;
+    public string ConnectAccountSettingsButtonText => HasConnectedAccounts
+        ? Loc.Text("AddAnotherAccountButton")
+        : Loc.Text("ConnectAccountSimpleButton");
+    public bool CanConnectWithCurrentJsonInDropZone => HasCredentialsJson && HasConnectedAccounts && !IsCredentialsBusy;
 
     public ObservableCollection<SettingsAccountItemViewModel> ConnectedAccounts { get; } = [];
 
@@ -428,7 +786,9 @@ public sealed partial class SettingsViewModel : ViewModelBase
     public ObservableCollection<string> AccentOptions { get; } = [];
     public ObservableCollection<string> ConflictPolicies { get; } = [];
     public ObservableCollection<string> UpdateFrequencies { get; } = [];
+    public ObservableCollection<string> NotificationModeOptions { get; } = [];
     public ObservableCollection<string> NotificationSoundOptions { get; } = [];
+    public ObservableCollection<VideoPlayerOption> VideoPlayerOptions { get; } = [];
 
     public SettingsViewModel(
         IAppSettingsService settingsService,
@@ -439,7 +799,10 @@ public sealed partial class SettingsViewModel : ViewModelBase
         IAuthCredentialManager authManager,
         IDriveSyncService syncService,
         MemoryCleanerService memoryCleaner,
-        NotificationSoundService? soundService = null)
+        NotificationSoundService? soundService = null,
+        IFileManagerIntegrationService? fileManagerIntegration = null,
+        IVirtualDriveService? virtualDrive = null,
+        IRemoteControlService? remoteControl = null)
     {
         _settingsService = settingsService;
         _apiServer = apiServer;
@@ -449,6 +812,9 @@ public sealed partial class SettingsViewModel : ViewModelBase
         _syncService = syncService;
         _memoryCleaner = memoryCleaner;
         _soundService = soundService;
+        _fileManagerIntegration = fileManagerIntegration;
+        _virtualDrive = virtualDrive;
+        _remoteControl = remoteControl;
         Loc = localization;
 
         IsAutostartSupported = _autostartManager.IsSupported;
@@ -460,18 +826,50 @@ public sealed partial class SettingsViewModel : ViewModelBase
             RefreshPathAndApiTexts();
             RefreshCredentialsAndAccounts();
             RefreshMemoryCleanerStatus();
+            RefreshFileManagerIntegrationStatus();
+            RefreshVirtualDriveStatus();
+            RefreshRemoteControlState();
             OnPropertyChanged(nameof(SaveButtonText));
             OnPropertyChanged(nameof(ReloadButtonText));
+            OnPropertyChanged(nameof(ConnectAccountSettingsButtonText));
+            OnPropertyChanged(nameof(CredentialsSimpleBadgeText));
+            OnPropertyChanged(nameof(CredentialsSimpleHintText));
+            OnPropertyChanged(nameof(SelectOrReplaceJsonButtonText));
         };
 
         _syncService.AccountsListChanged += (_, _) => Dispatcher.UIThread.Post(RefreshCredentialsAndAccounts);
         _syncService.AccountChanged += (_, _) => Dispatcher.UIThread.Post(RefreshCredentialsAndAccounts);
         _memoryCleaner.CleanupCompleted += (_, _) => Dispatcher.UIThread.Post(RefreshMemoryCleanerStatus);
+        if (_virtualDrive is not null)
+        {
+            _virtualDrive.StateChanged += (_, _) => Dispatcher.UIThread.Post(RefreshVirtualDriveStatus);
+        }
+        if (_remoteControl is not null)
+        {
+            _remoteControl.StateChanged += (_, _) => Dispatcher.UIThread.Post(RefreshRemoteControlState);
+            _remoteControl.DevicesChanged += (_, _) => Dispatcher.UIThread.Post(RefreshRemoteControlState);
+            _remoteControl.PairingQrScanned += (_, deviceName) => Dispatcher.UIThread.Post(() => OnRemoteQrScanned(deviceName));
+            _remoteControl.PairingCompleted += (_, deviceName) => Dispatcher.UIThread.Post(() => OnRemotePairingCompleted(deviceName));
+        }
+        _settingsService.SettingsChanged += (_, updated) =>
+        {
+            if (_suppressAutoSave)
+            {
+                return;
+            }
+
+            Dispatcher.UIThread.Post(() =>
+            {
+                SyncVideoPlayerSelectionFromSettings(updated);
+                SyncNotificationModeFromSettings(updated);
+            });
+        };
         ThemeAccentService.ThemeChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(CredentialsFeedbackBgBrush));
             OnPropertyChanged(nameof(CredentialsFeedbackBorderBrush));
             OnPropertyChanged(nameof(CredentialsFeedbackTextBrush));
+            OnPropertyChanged(nameof(CredentialsDropBorderBrush));
             Dispatcher.UIThread.Post(RefreshCredentialsAndAccounts);
         };
 
@@ -515,13 +913,119 @@ public sealed partial class SettingsViewModel : ViewModelBase
     }
 
     partial void OnStartOnBootChanged(bool value) => ScheduleAutoSave(180);
-    partial void OnNotificationsEnabledChanged(bool value) => ScheduleAutoSave(180);
-    partial void OnNotificationSoundEnabledChanged(bool value) => ScheduleAutoSave(180);
+
+    partial void OnNotificationsEnabledChanged(bool value)
+    {
+        SyncNotificationModeIndexFromBooleans(value, NotificationSoundEnabled);
+        ScheduleAutoSave(180);
+    }
+
+    partial void OnNotificationSoundEnabledChanged(bool value)
+    {
+        SyncNotificationModeIndexFromBooleans(NotificationsEnabled, value);
+        ScheduleAutoSave(180);
+    }
+
+    partial void OnSelectedNotificationModeIndexChanged(int value)
+    {
+        if (_isSyncingNotificationMode)
+        {
+            return;
+        }
+
+        _isSyncingNotificationMode = true;
+        try
+        {
+            switch (value)
+            {
+                case 0:
+                    NotificationsEnabled = true;
+                    NotificationSoundEnabled = true;
+                    break;
+                case 1:
+                    NotificationsEnabled = true;
+                    NotificationSoundEnabled = false;
+                    break;
+                default:
+                    NotificationsEnabled = false;
+                    break;
+            }
+        }
+        finally
+        {
+            _isSyncingNotificationMode = false;
+        }
+        ScheduleAutoSave(180);
+    }
+
+    private void SyncNotificationModeIndexFromBooleans(bool notificationsEnabled, bool soundEnabled)
+    {
+        if (_isSyncingNotificationMode)
+        {
+            return;
+        }
+
+        _isSyncingNotificationMode = true;
+        try
+        {
+            SelectedNotificationModeIndex = !notificationsEnabled
+                ? 2
+                : soundEnabled
+                    ? 0
+                    : 1;
+        }
+        finally
+        {
+            _isSyncingNotificationMode = false;
+        }
+    }
+
+    private void SyncNotificationModeFromSettings(AppSettings settings)
+    {
+        if (NotificationsEnabled == settings.NotificationsEnabled &&
+            NotificationSoundEnabled == settings.NotificationSoundEnabled)
+        {
+            return;
+        }
+
+        var previousSuppress = _suppressAutoSave;
+        _suppressAutoSave = true;
+        try
+        {
+            NotificationsEnabled = settings.NotificationsEnabled;
+            NotificationSoundEnabled = settings.NotificationSoundEnabled;
+            SyncNotificationModeIndexFromBooleans(settings.NotificationsEnabled, settings.NotificationSoundEnabled);
+        }
+        finally
+        {
+            _suppressAutoSave = previousSuppress;
+        }
+    }
     partial void OnSelectedNotificationSoundIndexChanged(int value) => ScheduleAutoSave(180);
     partial void OnGmailAccountAlertsEnabledChanged(bool value) => ScheduleAutoSave(180);
     partial void OnMinimizeToTrayOnCloseChanged(bool value) => ScheduleAutoSave(180);
     partial void OnAutoCheckUpdatesChanged(bool value) => ScheduleAutoSave(180);
     partial void OnSelectedUpdateFrequencyIndexChanged(int value) => ScheduleAutoSave(180);
+    partial void OnNautilusIntegrationEnabledChanged(bool value)
+    {
+        RefreshFileManagerIntegrationStatus();
+        ScheduleAutoSave(180);
+    }
+
+    partial void OnDolphinIntegrationEnabledChanged(bool value)
+    {
+        RefreshFileManagerIntegrationStatus();
+        ScheduleAutoSave(180);
+    }
+
+    partial void OnFileManagerBookmarksEnabledChanged(bool value) => ScheduleAutoSave(180);
+    partial void OnVirtualDriveEnabledChanged(bool value)
+    {
+        RefreshVirtualDriveStatus();
+        ScheduleAutoSave(180);
+    }
+    partial void OnSelectedVideoPlayerIndexChanged(int value) => ScheduleAutoSave(180);
+    partial void OnCustomVideoPlayerCommandChanged(string value) => ScheduleAutoSave(450);
     partial void OnDownloadDirectoryChanged(string value) => ScheduleAutoSave(450);
     partial void OnSyncIntervalSecondsChanged(decimal? value) => ScheduleAutoSave(450);
     partial void OnWatchLocalChangesChanged(bool value) => ScheduleAutoSave(180);
@@ -535,10 +1039,118 @@ public sealed partial class SettingsViewModel : ViewModelBase
     }
     partial void OnEmbeddedApiEnabledChanged(bool value) => ScheduleAutoSave(180);
     partial void OnEmbeddedApiPortChanged(decimal? value) => ScheduleAutoSave(450);
+    partial void OnRemoteControlEnabledChanged(bool value)
+    {
+        if (value && !_suppressAutoSave && !RemoteControlConsentAccepted)
+        {
+            _suppressAutoSave = true;
+            RemoteControlEnabled = false;
+            _suppressAutoSave = false;
+            IsRemoteConsentDialogOpen = true;
+            return;
+        }
+
+        if (!value)
+        {
+            ClearPairingQrVisuals();
+        }
+        ScheduleAutoSave(180);
+    }
+    partial void OnRemoteRelayUrlChanged(string value) => ScheduleAutoSave(450);
+    partial void OnRemoteHostNameChanged(string value) => ScheduleAutoSave(450);
     partial void OnAutoMemoryCleanupEnabledChanged(bool value) => ScheduleAutoSave(180);
     partial void OnMemoryCleanupIntervalMinutesChanged(decimal? value) => ScheduleAutoSave(350);
     partial void OnSelectedConflictPolicyIndexChanged(int value) => ScheduleAutoSave(180);
-    partial void OnIgnorePatternsTextChanged(string value) => ScheduleAutoSave(550);
+    partial void OnIgnorePatternsTextChanged(string value)
+    {
+        if (!_isSyncingIgnorePatterns)
+        {
+            SyncIgnorePatternItemsFromText(value);
+        }
+
+        ScheduleAutoSave(300);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanAddIgnorePattern))]
+    private void AddIgnorePattern()
+    {
+        var entries = (NewIgnorePatternText ?? string.Empty)
+            .Split(['\r', '\n', ',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(static item => !string.IsNullOrWhiteSpace(item))
+            .ToList();
+
+        if (entries.Count == 0)
+        {
+            return;
+        }
+
+        var addedAny = false;
+        foreach (var entry in entries)
+        {
+            if (IgnorePatternItems.Any(existing => string.Equals(existing, entry, StringComparison.OrdinalIgnoreCase)))
+            {
+                continue;
+            }
+
+            IgnorePatternItems.Add(entry);
+            addedAny = true;
+        }
+
+        NewIgnorePatternText = string.Empty;
+        if (addedAny)
+        {
+            CommitIgnorePatternItemsToText();
+        }
+    }
+
+    [RelayCommand]
+    private void RemoveIgnorePattern(string? pattern)
+    {
+        if (string.IsNullOrWhiteSpace(pattern))
+        {
+            return;
+        }
+
+        var existing = IgnorePatternItems.FirstOrDefault(
+            item => string.Equals(item, pattern, StringComparison.OrdinalIgnoreCase));
+        if (existing is null)
+        {
+            return;
+        }
+
+        IgnorePatternItems.Remove(existing);
+        CommitIgnorePatternItemsToText();
+    }
+
+    private void SyncIgnorePatternItemsFromText(string? rawText)
+    {
+        var parsed = (rawText ?? string.Empty)
+            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        IgnorePatternItems.Clear();
+        foreach (var item in parsed)
+        {
+            IgnorePatternItems.Add(item);
+        }
+
+        OnPropertyChanged(nameof(HasIgnorePatterns));
+    }
+
+    private void CommitIgnorePatternItemsToText()
+    {
+        OnPropertyChanged(nameof(HasIgnorePatterns));
+        _isSyncingIgnorePatterns = true;
+        try
+        {
+            IgnorePatternsText = string.Join(Environment.NewLine, IgnorePatternItems);
+        }
+        finally
+        {
+            _isSyncingIgnorePatterns = false;
+        }
+    }
 
     private void ScheduleAutoSave(int delayMs)
     {
@@ -613,10 +1225,19 @@ public sealed partial class SettingsViewModel : ViewModelBase
             StartOnBoot = current.StartOnBoot || _autostartManager.IsEnabled();
             NotificationsEnabled = current.NotificationsEnabled;
             NotificationSoundEnabled = current.NotificationSoundEnabled;
+            SyncNotificationModeIndexFromBooleans(current.NotificationsEnabled, current.NotificationSoundEnabled);
             SelectedNotificationSoundIndex = NotificationSoundService.GetPresetIndex(current.NotificationSoundTone);
             GmailAccountAlertsEnabled = current.GmailAccountAlertsEnabled;
             MinimizeToTrayOnClose = current.MinimizeToTrayOnClose;
             AutoCheckUpdates = current.AutoCheckUpdates;
+            NautilusIntegrationEnabled = current.NautilusIntegrationEnabled;
+            DolphinIntegrationEnabled = current.DolphinIntegrationEnabled;
+            FileManagerBookmarksEnabled = current.FileManagerBookmarksEnabled;
+            VirtualDriveEnabled = current.VirtualDriveEnabled;
+            SelectedVideoPlayerIndex = FindVideoPlayerOptionIndex(
+                VideoPlayerLauncher.NormalizePlayerId(current.PreferredVideoPlayer));
+            CustomVideoPlayerCommand = current.CustomVideoPlayerCommand ?? string.Empty;
+            OnPropertyChanged(nameof(IsCustomVideoPlayerSelected));
             SelectedUpdateFrequencyIndex = current.UpdateCheckIntervalDays switch
             {
                 0 => 3,
@@ -638,14 +1259,22 @@ public sealed partial class SettingsViewModel : ViewModelBase
             MaxTransferBandwidthKbps = Math.Clamp(current.MaxTransferBandwidthKbps, 64, 102400);
             EmbeddedApiEnabled = current.EmbeddedApiEnabled;
             EmbeddedApiPort = current.EmbeddedApiPort;
+            RemoteControlEnabled = current.RemoteControlEnabled;
+            RemoteControlConsentAccepted = current.RemoteControlConsentAccepted;
+            RemoteRelayUrl = current.RemoteRelayUrl ?? string.Empty;
+            RemoteHostName = current.RemoteHostName ?? string.Empty;
             AutoMemoryCleanupEnabled = current.AutoMemoryCleanupEnabled;
             MemoryCleanupIntervalMinutes = Math.Clamp(current.MemoryCleanupIntervalMinutes, 1, 60);
             SelectedConflictPolicyIndex = (int)current.ConflictPolicy;
             IgnorePatternsText = string.Join(Environment.NewLine, current.IgnorePatterns);
+            SyncIgnorePatternItemsFromText(IgnorePatternsText);
 
             RefreshPathAndApiTexts();
             RefreshCredentialsAndAccounts();
             RefreshMemoryCleanerStatus();
+            RefreshFileManagerIntegrationStatus();
+            RefreshVirtualDriveStatus();
+            RefreshRemoteControlState();
         }
         finally
         {
@@ -689,394 +1318,6 @@ public sealed partial class SettingsViewModel : ViewModelBase
         }
     }
 
-    public void RefreshCredentialsAndAccounts()
-    {
-        HasCredentialsJson = File.Exists(_authManager.CredentialsFilePath);
-        CredentialsFilePathDisplay = CompactPath(_authManager.CredentialsFilePath);
-        AccountsRootDirectoryDisplay = CompactPath(_authManager.AccountsDirectoryPath);
-        var globalMeta = _authManager.InspectCredentialsFile();
-        CredentialsJsonStatusText = HasCredentialsJson
-            ? Loc.Format("CredentialsJsonStatusReadyFmt", CredentialsFilePathDisplay)
-            : Loc.Text("CredentialsJsonStatusMissing");
-        CredentialsMetadataText = globalMeta is not null
-            ? (string.IsNullOrWhiteSpace(globalMeta.ProjectId)
-                ? Loc.Format("CredentialsClientOnlyFmt", globalMeta.MaskedClientId)
-                : Loc.Format("CredentialsProjectClientFmt", globalMeta.ProjectId, globalMeta.MaskedClientId))
-            : string.Empty;
-        OnPropertyChanged(nameof(CredentialsStatusBadgeText));
-        OnPropertyChanged(nameof(CanRevokeCredentialsJson));
-
-        var candidates = _authManager.FindDownloadsCredentialsCandidates();
-        var topCandidate = candidates.FirstOrDefault(c =>
-            globalMeta is null || !c.MaskedClientId.Equals(globalMeta.MaskedClientId, StringComparison.Ordinal));
-        if (topCandidate is not null)
-        {
-            DetectedDownloadsJsonPath = topCandidate.FilePath;
-            DetectedDownloadsSummary = string.IsNullOrWhiteSpace(topCandidate.ProjectId)
-                ? $"{topCandidate.FileName} ({topCandidate.MaskedClientId})"
-                : $"{topCandidate.FileName} ({topCandidate.ProjectId})";
-            HasDetectedDownloadsJson = true;
-        }
-        else
-        {
-            DetectedDownloadsJsonPath = string.Empty;
-            DetectedDownloadsSummary = string.Empty;
-            HasDetectedDownloadsJson = false;
-        }
-
-        ConnectedAccounts.Clear();
-        var activeId = _syncService.CurrentAccount.IsConnected ? _syncService.CurrentAccount.Id : null;
-        foreach (var account in _syncService.SavedAccounts.Where(a => a.IsConnected))
-        {
-            var accountMeta = _authManager.InspectCredentialsFile(account.Id, account.EmailAddress);
-            var accountDir = _authManager.GetAccountFolderPath(account.Id, account.EmailAddress);
-            ConnectedAccounts.Add(new SettingsAccountItemViewModel(
-                account,
-                string.Equals(account.Id, activeId, StringComparison.Ordinal),
-                accountMeta,
-                accountDir,
-                Loc,
-                SwitchAccountFromSettingsAsync,
-                ReconnectAccountFromSettingsAsync,
-                ReplaceAccountJsonFromSettingsAsync,
-                OpenAccountFolderFromSettingsAsync,
-                RevokeSingleAccountAsync));
-        }
-
-        ConnectedAccountsCount = ConnectedAccounts.Count;
-    }
-
-    private void SetCredentialsFeedback(string message, bool isError)
-    {
-        CredentialsFeedbackMessage = message;
-        IsCredentialsFeedbackError = isError;
-    }
-
-    private static string CompactPath(string path)
-    {
-        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        if (!string.IsNullOrWhiteSpace(home) && path.StartsWith(home, StringComparison.Ordinal))
-        {
-            return "~" + path[home.Length..];
-        }
-        return path;
-    }
-
-    private async Task SwitchAccountFromSettingsAsync(string accountId)
-    {
-        IsCredentialsBusy = true;
-        try
-        {
-            var switched = await _syncService.SwitchAccountAsync(accountId);
-            RefreshCredentialsAndAccounts();
-            if (switched is not null)
-            {
-                SetCredentialsFeedback(Loc.Format("SwitchedToFmt", switched.EmailAddress), isError: false);
-            }
-        }
-        catch (Exception ex)
-        {
-            SetCredentialsFeedback(Loc.Format("ConnectErrorFmt", ex.Message), isError: true);
-        }
-        finally
-        {
-            IsCredentialsBusy = false;
-        }
-    }
-
-    private async Task ReconnectAccountFromSettingsAsync(string accountId)
-    {
-        IsCredentialsBusy = true;
-        SetCredentialsFeedback(Loc.Text("OpeningBrowserAuth"), isError: false);
-        try
-        {
-            var reconnected = await _syncService.ReconnectAccountAsync(accountId);
-            RefreshCredentialsAndAccounts();
-            SetCredentialsFeedback(Loc.Format("ConnectedAsFmt", reconnected.EmailAddress), isError: false);
-        }
-        catch (OperationCanceledException)
-        {
-            SetCredentialsFeedback(Loc.Text("AuthCancelledMessage"), isError: true);
-        }
-        catch (Exception ex)
-        {
-            SetCredentialsFeedback(Loc.Format("ConnectErrorFmt", ex.Message), isError: true);
-        }
-        finally
-        {
-            IsCredentialsBusy = false;
-        }
-    }
-
-    private async Task ReplaceAccountJsonFromSettingsAsync(string accountId)
-    {
-        if (PickCredentialsFileCallback is null)
-        {
-            return;
-        }
-
-        var selected = await PickCredentialsFileCallback.Invoke();
-        if (string.IsNullOrWhiteSpace(selected))
-        {
-            return;
-        }
-
-        IsCredentialsBusy = true;
-        SetCredentialsFeedback(Loc.Text("OpeningBrowserAuth"), isError: false);
-        try
-        {
-            var updated = await _syncService.ReconnectAccountAsync(accountId, selected);
-            RefreshCredentialsAndAccounts();
-            SetCredentialsFeedback(Loc.Format("AccountJsonReplacedFmt", updated.EmailAddress), isError: false);
-        }
-        catch (OperationCanceledException)
-        {
-            SetCredentialsFeedback(Loc.Text("AuthCancelledMessage"), isError: true);
-        }
-        catch (Exception ex)
-        {
-            SetCredentialsFeedback(Loc.Format("CredentialsImportErrorFmt", ex.Message), isError: true);
-        }
-        finally
-        {
-            IsCredentialsBusy = false;
-        }
-    }
-
-    private async Task OpenAccountFolderFromSettingsAsync(string accountId, string email)
-    {
-        var dir = _authManager.GetAccountFolderPath(accountId, email);
-        Directory.CreateDirectory(dir);
-        if (OpenLocalFolderCallback is not null)
-        {
-            await OpenLocalFolderCallback.Invoke(dir);
-        }
-    }
-
-    private Task RevokeSingleAccountAsync(string accountId)
-    {
-        var target = ConnectedAccounts.FirstOrDefault(a => string.Equals(a.Id, accountId, StringComparison.Ordinal));
-        PendingRemoveAccountId = accountId;
-        PendingRemoveAccountEmail = target?.EmailAddress ?? string.Empty;
-        PendingRemoveDeleteFolders = false;
-        return Task.CompletedTask;
-    }
-
-    [RelayCommand]
-    private async Task ConfirmRemoveAccountAsync()
-    {
-        if (string.IsNullOrWhiteSpace(PendingRemoveAccountId))
-        {
-            return;
-        }
-
-        var targetId = PendingRemoveAccountId;
-        var deleteFolders = PendingRemoveDeleteFolders;
-        PendingRemoveAccountId = null;
-        PendingRemoveAccountEmail = string.Empty;
-        PendingRemoveDeleteFolders = false;
-
-        IsCredentialsBusy = true;
-        try
-        {
-            await _syncService.DisconnectAccountAsync(targetId, deleteFolderConfiguration: deleteFolders);
-            RefreshCredentialsAndAccounts();
-            SetCredentialsFeedback(
-                deleteFolders
-                    ? Loc.Text("AccountAndFoldersRemovedFeedback")
-                    : Loc.Text("AccountRemovedFoldersKeptFeedback"),
-                isError: false);
-        }
-        catch (Exception ex)
-        {
-            SetCredentialsFeedback(Loc.Format("DisconnectErrorFmt", ex.Message), isError: true);
-        }
-        finally
-        {
-            IsCredentialsBusy = false;
-        }
-    }
-
-    [RelayCommand]
-    private void CancelRemoveAccount()
-    {
-        PendingRemoveAccountId = null;
-        PendingRemoveAccountEmail = string.Empty;
-        PendingRemoveDeleteFolders = false;
-    }
-
-    [RelayCommand]
-    private async Task AddAccountFromSettingsAsync()
-    {
-        if (!_authManager.CredentialsFileExists())
-        {
-            await ImportJsonAndAddAccountFromSettingsAsync();
-            return;
-        }
-
-        IsAddAccountPromptVisible = !IsAddAccountPromptVisible;
-    }
-
-    [RelayCommand]
-    private async Task ImportJsonAndAddAccountFromSettingsAsync()
-    {
-        IsAddAccountPromptVisible = false;
-        if (PickCredentialsFileCallback is null)
-        {
-            return;
-        }
-
-        var path = await PickCredentialsFileCallback.Invoke();
-        if (string.IsNullOrWhiteSpace(path))
-        {
-            return;
-        }
-
-        IsCredentialsBusy = true;
-        SetCredentialsFeedback(Loc.Text("OpeningBrowserAuth"), isError: false);
-        try
-        {
-            var account = await _syncService.ConnectAccountAsync(addNewAccount: true, customCredentialsJsonPath: path);
-            RefreshCredentialsAndAccounts();
-            SetCredentialsFeedback(Loc.Format("ConnectedAsFmt", account.EmailAddress), isError: false);
-        }
-        catch (OperationCanceledException)
-        {
-            SetCredentialsFeedback(Loc.Text("AuthCancelledMessage"), isError: true);
-        }
-        catch (Exception ex)
-        {
-            SetCredentialsFeedback(Loc.Format("ConnectErrorFmt", ex.Message), isError: true);
-        }
-        finally
-        {
-            IsCredentialsBusy = false;
-        }
-    }
-
-    [RelayCommand]
-    private async Task ContinueWithCurrentJsonFromSettingsAsync()
-    {
-        IsAddAccountPromptVisible = false;
-        IsCredentialsBusy = true;
-        SetCredentialsFeedback(Loc.Text("OpeningBrowserAuth"), isError: false);
-        try
-        {
-            var account = await _syncService.ConnectAccountAsync(addNewAccount: true);
-            RefreshCredentialsAndAccounts();
-            SetCredentialsFeedback(Loc.Format("ConnectedAsFmt", account.EmailAddress), isError: false);
-        }
-        catch (OperationCanceledException)
-        {
-            SetCredentialsFeedback(Loc.Text("AuthCancelledMessage"), isError: true);
-        }
-        catch (Exception ex)
-        {
-            SetCredentialsFeedback(Loc.Format("ConnectErrorFmt", ex.Message), isError: true);
-        }
-        finally
-        {
-            IsCredentialsBusy = false;
-        }
-    }
-
-    [RelayCommand]
-    private void CancelAddAccountPromptFromSettings() => IsAddAccountPromptVisible = false;
-
-    [RelayCommand]
-    private async Task ImportCredentialsJsonAsync()
-    {
-        if (PickCredentialsFileCallback is null)
-        {
-            return;
-        }
-
-        var selected = await PickCredentialsFileCallback.Invoke();
-        if (string.IsNullOrWhiteSpace(selected))
-        {
-            return;
-        }
-
-        await ImportCredentialsFromPathAsync(selected);
-    }
-
-    [RelayCommand]
-    private async Task ImportDetectedDownloadsJsonAsync()
-    {
-        if (string.IsNullOrWhiteSpace(DetectedDownloadsJsonPath))
-        {
-            return;
-        }
-
-        await ImportCredentialsFromPathAsync(DetectedDownloadsJsonPath);
-    }
-
-    public async Task ImportCredentialsFromPathAsync(string sourcePath)
-    {
-        if (string.IsNullOrWhiteSpace(sourcePath))
-        {
-            return;
-        }
-
-        IsCredentialsBusy = true;
-        try
-        {
-            await _authManager.ImportCredentialsFileAsync(sourcePath);
-            RefreshCredentialsAndAccounts();
-            SetCredentialsFeedback(Loc.Text("CredentialsImportedSuccess"), isError: false);
-        }
-        catch (Exception ex)
-        {
-            SetCredentialsFeedback(Loc.Format("CredentialsImportErrorFmt", ex.Message), isError: true);
-        }
-        finally
-        {
-            IsCredentialsBusy = false;
-        }
-    }
-
-    [RelayCommand]
-    private async Task OpenCredentialsFolderAsync()
-    {
-        if (OpenLocalFolderCallback is null)
-        {
-            return;
-        }
-
-        var dir = Path.GetDirectoryName(_authManager.CredentialsFilePath);
-        await OpenLocalFolderCallback.Invoke(string.IsNullOrWhiteSpace(dir) ? AppPaths.ConfigDirectory : dir);
-    }
-
-    [RelayCommand]
-    private async Task OpenAccountsRootFolderAsync()
-    {
-        Directory.CreateDirectory(_authManager.AccountsDirectoryPath);
-        if (OpenLocalFolderCallback is not null)
-        {
-            await OpenLocalFolderCallback.Invoke(_authManager.AccountsDirectoryPath);
-        }
-    }
-
-    [RelayCommand]
-    private async Task RevokeCredentialsJsonAsync()
-    {
-        IsCredentialsBusy = true;
-        try
-        {
-            await _syncService.RevokeCredentialsFileAsync();
-            RefreshCredentialsAndAccounts();
-            SetCredentialsFeedback(Loc.Text("CredentialsJsonRevokedFeedback"), isError: false);
-        }
-        catch (Exception ex)
-        {
-            SetCredentialsFeedback(Loc.Format("CredentialsImportErrorFmt", ex.Message), isError: true);
-        }
-        finally
-        {
-            IsCredentialsBusy = false;
-        }
-    }
-
     private void RebuildLocalizedLists()
     {
         var savedThemeIndex = Math.Max(0, SelectedThemeIndex);
@@ -1094,6 +1335,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
         AccentOptions.Add(Loc.Text("UiAccentAmberOption"));
         AccentOptions.Add(Loc.Text("UiAccentRoseOption"));
         AccentOptions.Add(Loc.Text("UiAccentCyanOption"));
+        AccentOptions.Add(Loc.Text("UiAccentSystemOption"));
         SelectedAccentIndex = Math.Clamp(savedAccentIndex, 0, AccentOptions.Count - 1);
 
         var savedIndex = Math.Max(0, SelectedConflictPolicyIndex);
@@ -1102,6 +1344,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
         ConflictPolicies.Add(Loc.Text("ConflictPreferLocal"));
         ConflictPolicies.Add(Loc.Text("ConflictPreferRemote"));
         ConflictPolicies.Add(Loc.Text("ConflictRenameCopy"));
+        ConflictPolicies.Add(Loc.Text("ConflictAskBeforeOverwrite"));
         SelectedConflictPolicyIndex = Math.Clamp(savedIndex, 0, ConflictPolicies.Count - 1);
 
         var savedFreqIndex = Math.Max(0, SelectedUpdateFrequencyIndex);
@@ -1112,6 +1355,17 @@ public sealed partial class SettingsViewModel : ViewModelBase
         UpdateFrequencies.Add(Loc.Text("UpdateFrequencyOnStartup"));
         SelectedUpdateFrequencyIndex = Math.Clamp(savedFreqIndex, 0, UpdateFrequencies.Count - 1);
 
+        var savedNotifModeIndex = Math.Max(0, SelectedNotificationModeIndex);
+        NotificationModeOptions.Clear();
+        NotificationModeOptions.Add(Loc.Text("NotificationModeAllOption"));
+        NotificationModeOptions.Add(Loc.Text("NotificationModeMuteSoundOption"));
+        NotificationModeOptions.Add(Loc.Text("NotificationModeMuteAllOption"));
+        SyncNotificationModeIndexFromBooleans(NotificationsEnabled, NotificationSoundEnabled);
+        if (NotificationModeOptions.Count > 0 && SelectedNotificationModeIndex < 0)
+        {
+            SelectedNotificationModeIndex = Math.Clamp(savedNotifModeIndex, 0, NotificationModeOptions.Count - 1);
+        }
+
         var savedToneIndex = Math.Max(0, SelectedNotificationSoundIndex);
         NotificationSoundOptions.Clear();
         foreach (var preset in NotificationSoundService.Presets)
@@ -1119,6 +1373,77 @@ public sealed partial class SettingsViewModel : ViewModelBase
             NotificationSoundOptions.Add(Loc.Text(preset.LabelKey));
         }
         SelectedNotificationSoundIndex = Math.Clamp(savedToneIndex, 0, Math.Max(0, NotificationSoundOptions.Count - 1));
+
+        var savedPlayerId = SelectedVideoPlayerIndex >= 0 && SelectedVideoPlayerIndex < VideoPlayerOptions.Count
+            ? VideoPlayerOptions[SelectedVideoPlayerIndex].Id
+            : VideoPlayerLauncher.NormalizePlayerId(_settingsService.Current.PreferredVideoPlayer);
+        var previousSuppress = _suppressAutoSave;
+        _suppressAutoSave = true;
+        try
+        {
+            VideoPlayerOptions.Clear();
+            foreach (var option in VideoPlayerLauncher.DetectAvailablePlayers(
+                         Loc.Text("VideoPlayerAutoOption"),
+                         Loc.Text("VideoPlayerSystemOption"),
+                         Loc.Text("VideoPlayerCustomOption")))
+            {
+                VideoPlayerOptions.Add(option);
+            }
+
+            SelectedVideoPlayerIndex = FindVideoPlayerOptionIndex(savedPlayerId);
+            OnPropertyChanged(nameof(IsCustomVideoPlayerSelected));
+        }
+        finally
+        {
+            _suppressAutoSave = previousSuppress;
+        }
+    }
+
+    private int FindVideoPlayerOptionIndex(string playerId)
+    {
+        for (var i = 0; i < VideoPlayerOptions.Count; i++)
+        {
+            if (string.Equals(VideoPlayerOptions[i].Id, playerId, StringComparison.OrdinalIgnoreCase))
+            {
+                return i;
+            }
+        }
+
+        return 0;
+    }
+
+    private string GetSelectedVideoPlayerId()
+    {
+        return SelectedVideoPlayerIndex >= 0 && SelectedVideoPlayerIndex < VideoPlayerOptions.Count
+            ? VideoPlayerOptions[SelectedVideoPlayerIndex].Id
+            : VideoPlayerLauncher.AutoPlayerId;
+    }
+
+    private void SyncVideoPlayerSelectionFromSettings(AppSettings? settings = null)
+    {
+        var source = settings ?? _settingsService.Current;
+        var preferredId = VideoPlayerLauncher.NormalizePlayerId(source.PreferredVideoPlayer);
+        var targetIndex = FindVideoPlayerOptionIndex(preferredId);
+        var targetCustomCommand = source.CustomVideoPlayerCommand ?? string.Empty;
+
+        if (targetIndex == SelectedVideoPlayerIndex &&
+            string.Equals(CustomVideoPlayerCommand, targetCustomCommand, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        var previousSuppress = _suppressAutoSave;
+        _suppressAutoSave = true;
+        try
+        {
+            SelectedVideoPlayerIndex = targetIndex;
+            CustomVideoPlayerCommand = targetCustomCommand;
+            OnPropertyChanged(nameof(IsCustomVideoPlayerSelected));
+        }
+        finally
+        {
+            _suppressAutoSave = previousSuppress;
+        }
     }
 
     private void RefreshPathAndApiTexts()
@@ -1181,10 +1506,20 @@ public sealed partial class SettingsViewModel : ViewModelBase
                 MailerWebhookUrl = _settingsService.Current.MailerWebhookUrl,
                 AcceptedLegalVersion = _settingsService.Current.AcceptedLegalVersion,
                 FolderAppearances = new Dictionary<string, FolderAppearanceOverride>(_settingsService.Current.FolderAppearances, StringComparer.Ordinal),
+                FavoriteKeys = [.. _settingsService.Current.FavoriteKeys],
                 MinimizeToTrayOnClose = MinimizeToTrayOnClose,
                 AutoCheckUpdates = AutoCheckUpdates,
                 UpdateCheckIntervalDays = updateIntervalDays,
                 LastUpdateCheckUtc = _settingsService.Current.LastUpdateCheckUtc,
+                NautilusIntegrationEnabled = NautilusIntegrationEnabled,
+                DolphinIntegrationEnabled = DolphinIntegrationEnabled,
+                FileManagerBookmarksEnabled = FileManagerBookmarksEnabled,
+                VirtualDriveEnabled = VirtualDriveEnabled,
+                VirtualDriveMountPath = string.IsNullOrWhiteSpace(_settingsService.Current.VirtualDriveMountPath)
+                    ? AppPaths.DefaultVirtualDrivePath
+                    : _settingsService.Current.VirtualDriveMountPath,
+                PreferredVideoPlayer = GetSelectedVideoPlayerId(),
+                CustomVideoPlayerCommand = (CustomVideoPlayerCommand ?? string.Empty).Trim(),
                 DownloadDirectory = string.IsNullOrWhiteSpace(DownloadDirectory)
                     ? AppPaths.DefaultDownloadDirectory
                     : Path.GetFullPath(DownloadDirectory.Trim()),
@@ -1199,9 +1534,13 @@ public sealed partial class SettingsViewModel : ViewModelBase
                 MaxTransferBandwidthKbps = Math.Clamp((int)(MaxTransferBandwidthKbps ?? 2048), 64, 102400),
                 EmbeddedApiEnabled = EmbeddedApiEnabled,
                 EmbeddedApiPort = portValue is >= 1024 and <= 65535 ? portValue : 5080,
+                RemoteControlEnabled = RemoteControlEnabled,
+                RemoteControlConsentAccepted = RemoteControlConsentAccepted,
+                RemoteRelayUrl = (RemoteRelayUrl ?? string.Empty).Trim(),
+                RemoteHostName = (RemoteHostName ?? string.Empty).Trim(),
                 AutoMemoryCleanupEnabled = AutoMemoryCleanupEnabled,
                 MemoryCleanupIntervalMinutes = Math.Clamp((int)(MemoryCleanupIntervalMinutes ?? 5), 1, 60),
-                ConflictPolicy = (ConflictResolutionPolicy)Math.Clamp(SelectedConflictPolicyIndex, 0, 3),
+                ConflictPolicy = (ConflictResolutionPolicy)Math.Clamp(SelectedConflictPolicyIndex, 0, 4),
                 IgnorePatterns = patterns
             };
 
@@ -1209,6 +1548,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
             await _settingsService.SaveAsync(updated);
             _memoryCleaner.NotifySettingsUpdated();
             Loc.SetLanguage(languageCode);
+            await ApplyFileManagerIntegrationInternalAsync(showFeedback: false);
 
             // Brief pause so the spinning indicator is clearly perceived before switching to "Saved!".
             await Task.Delay(320, token);
@@ -1310,72 +1650,6 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
         var toneId = NotificationSoundService.GetPresetIdByIndex(SelectedNotificationSoundIndex);
         await _soundService.PlayToneAsync(toneId, isError: false, bypassDebounce: true);
-    }
-
-    [RelayCommand]
-    private async Task OpenRepositoryAsync()
-    {
-        if (OpenExternalUriCallback is not null)
-        {
-            await OpenExternalUriCallback.Invoke(new Uri(RepositoryUrl));
-        }
-    }
-
-    [RelayCommand]
-    private async Task OpenApiDocsAsync()
-    {
-        if (OpenExternalUriCallback is null)
-        {
-            return;
-        }
-
-        var pdfPath = Loc.IsEnglish
-            ? ResolveLocalDocsPath("Custodia-API.en.pdf")
-              ?? ResolveLocalDocsPath("Custodia-API.pdf")
-              ?? ResolveLocalDocsPath("TundraDrive-API.pdf")
-            : ResolveLocalDocsPath("Custodia-API.pdf")
-              ?? ResolveLocalDocsPath("TundraDrive-API.pdf");
-        if (pdfPath is not null)
-        {
-            await OpenExternalUriCallback.Invoke(new Uri(pdfPath));
-            return;
-        }
-
-        var localDocsPath = Loc.IsEnglish
-            ? ResolveLocalDocsPath("docs", "en", "API.md") ?? ResolveLocalDocsPath("docs", "API.md")
-            : ResolveLocalDocsPath("docs", "API.md");
-        var remotePdf = Loc.IsEnglish ? "docs/en/Custodia-API.en.pdf" : "Custodia-API.pdf";
-        var target = localDocsPath is not null
-            ? new Uri(localDocsPath)
-            : new Uri($"{RepositoryUrl}/blob/main/{remotePdf}");
-        await OpenExternalUriCallback.Invoke(target);
-    }
-
-    [RelayCommand]
-    private async Task OpenApiSpecAsync()
-    {
-        if (OpenExternalUriCallback is not null && _apiServer.IsRunning)
-        {
-            await OpenExternalUriCallback.Invoke(new Uri($"{_apiServer.BoundAddress}/api/v1/openapi.json"));
-        }
-    }
-
-    [RelayCommand]
-    private async Task CopyApiTokenAsync()
-    {
-        var token = _apiServer.GetOrCreateApiToken();
-        if (CopyTextCallback is not null && !string.IsNullOrWhiteSpace(token))
-        {
-            await CopyTextCallback.Invoke(token);
-            ApiTokenFeedbackMessage = Loc.ApiTokenCopiedFeedback;
-        }
-    }
-
-    [RelayCommand]
-    private void RegenerateApiToken()
-    {
-        _apiServer.RegenerateApiToken();
-        ApiTokenFeedbackMessage = Loc.ApiTokenRegeneratedFeedback;
     }
 
     private static string? ResolveLocalDocsPath(params string[] segments)

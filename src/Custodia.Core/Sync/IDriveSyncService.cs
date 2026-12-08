@@ -2,6 +2,18 @@ using TundraDrive.Core.Models;
 
 namespace TundraDrive.Core.Sync;
 
+public sealed record SyncBatchNotificationEventArgs(
+    bool IsStart,
+    int TotalChanges,
+    int ErrorCount,
+    int ConflictCount,
+    int FoldersCompleted,
+    bool IsInitialSync,
+    string? TargetPath,
+    string? PrimaryFolderName,
+    string? AccountId = null,
+    string? AccountEmail = null);
+
 public interface IDriveSyncService
 {
     DriveAccount CurrentAccount { get; }
@@ -15,6 +27,18 @@ public interface IDriveSyncService
     event EventHandler<TransferQueueItem>? TransferUpdated;
     event EventHandler<SyncActivityLog>? ActivityLogged;
     event EventHandler<bool>? ConnectivityChanged;
+
+    event EventHandler<SyncBatchNotificationEventArgs>? SyncBatchNotification
+    {
+        add { }
+        remove { }
+    }
+
+    Func<SyncConflictRequest, CancellationToken, Task<SyncConflictDecision>>? ConflictResolver
+    {
+        get => null;
+        set { }
+    }
 
     Task<bool> ProbeConnectivityAsync(CancellationToken cancellationToken = default);
     void ReportNetworkFailure();
@@ -32,6 +56,8 @@ public interface IDriveSyncService
     Task<LocalSyncFolder> AddSyncFolderAsync(string localPath, string remoteFolderId, string remoteFolderName, SyncMode mode, CancellationToken cancellationToken = default);
     Task UpdateSyncModeAsync(string folderId, SyncMode mode, CancellationToken cancellationToken = default);
     Task UpdateFolderCustomizationAsync(string folderId, string? customAlias, string? customColorHex, string? customIconKey, CancellationToken cancellationToken = default);
+    Task<LocalSyncFolder> ChangeSyncFolderLocationAsync(string folderId, string newLocalPath, bool moveExistingFiles, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
     Task SetFolderPausedAsync(string folderId, bool isPaused, CancellationToken cancellationToken = default);
     Task RemoveSyncFolderAsync(string folderId, CancellationToken cancellationToken = default);
 
@@ -65,4 +91,13 @@ public interface IDriveSyncService
         Task.FromResult(false);
     Task<int> RetryAllFailedTransfersAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult(0);
+
+    Task<IReadOnlyList<DriveRevisionInfo>> GetFileRevisionsAsync(string remoteFileId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<DriveRevisionInfo>>(Array.Empty<DriveRevisionInfo>());
+
+    Task<string> DownloadFileRevisionAsync(string remoteFileId, string revisionId, string destinationLocalPath, CancellationToken cancellationToken = default) =>
+        Task.FromResult(destinationLocalPath);
+
+    Task<RemoteDriveNode> RestoreFileRevisionAsync(string remoteFileId, string itemName, string revisionId, string? mimeType = null, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new RemoteDriveNode { Id = remoteFileId, Name = itemName });
 }

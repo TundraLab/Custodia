@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Google.Apis.Auth.OAuth2;
+using Google.Apis.Auth.OAuth2.Flows;
 using Google.Apis.Auth.OAuth2.Responses;
 using Google.Apis.Drive.v3;
 using Microsoft.Extensions.Logging;
@@ -350,22 +351,46 @@ public sealed class AuthCredentialManager : IAuthCredentialManager
         return token is not null && !string.IsNullOrWhiteSpace(token.RefreshToken);
     }
 
+    public static bool HasBuiltInOAuthClient() =>
+        !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("CUSTODIA_OAUTH_CLIENT_ID")) &&
+        !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("CUSTODIA_OAUTH_CLIENT_SECRET"));
+
+    private async Task<ClientSecrets?> TryResolveClientSecretsAsync(string userKey, CancellationToken cancellationToken)
+    {
+        var resolvedPath = ResolveCredentialsFilePath(userKey);
+        if (File.Exists(resolvedPath))
+        {
+            PosixPermissionHelper.EnsureFileMode0600(resolvedPath);
+            await using var stream = File.OpenRead(resolvedPath);
+            return (await GoogleClientSecrets.FromStreamAsync(stream, cancellationToken)).Secrets;
+        }
+
+        var envClientId = Environment.GetEnvironmentVariable("CUSTODIA_OAUTH_CLIENT_ID")?.Trim();
+        var envClientSecret = Environment.GetEnvironmentVariable("CUSTODIA_OAUTH_CLIENT_SECRET")?.Trim();
+        if (!string.IsNullOrWhiteSpace(envClientId) && !string.IsNullOrWhiteSpace(envClientSecret))
+        {
+            return new ClientSecrets
+            {
+                ClientId = envClientId,
+                ClientSecret = envClientSecret
+            };
+        }
+
+        return null;
+    }
+
     public async Task<UserCredential> AuthorizeInteractiveAsync(
         string userKey = "default",
         CancellationToken cancellationToken = default)
     {
         var resolvedPath = ResolveCredentialsFilePath(userKey);
-        if (!File.Exists(resolvedPath))
+        var clientSecrets = await TryResolveClientSecretsAsync(userKey, cancellationToken);
+        if (clientSecrets is null)
         {
             throw new FileNotFoundException(
                 $"OAuth credentials file not found at '{resolvedPath}'.",
                 resolvedPath);
         }
-
-        PosixPermissionHelper.EnsureFileMode0600(resolvedPath);
-
-        await using var stream = File.OpenRead(resolvedPath);
-        var clientSecrets = (await GoogleClientSecrets.FromStreamAsync(stream, cancellationToken)).Secrets;
 
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeoutCts.CancelAfter(TimeSpan.FromMinutes(3));
@@ -386,21 +411,31 @@ public sealed class AuthCredentialManager : IAuthCredentialManager
         string userKey = "default",
         CancellationToken cancellationToken = default)
     {
-        var resolvedPath = ResolveCredentialsFilePath(userKey);
-        if (!File.Exists(resolvedPath))
-        {
-            _logger.LogWarning("Credentials file missing at '{Path}'. Skipping silent auth restore.", resolvedPath);
-            return null;
-        }
-
-        if (!await HasStoredTokenAsync(userKey))
+        var token = await _tokenStore.GetAsync<TokenResponse>(userKey);
+        if (token is null || string.IsNullOrWhiteSpace(token.RefreshToken))
         {
             return null;
         }
 
         try
         {
-            return await AuthorizeInteractiveAsync(userKey, cancellationToken);
+            var clientSecrets = await TryResolveClientSecretsAsync(userKey, cancellationToken);
+            if (clientSecrets is null)
+            {
+                _logger.LogWarning("Credentials missing for '{UserKey}'. Skipping silent auth restore.", userKey);
+                return null;
+            }
+
+            var flow = new GoogleAuthorizationCodeFlow(new GoogleAuthorizationCodeFlow.Initializer
+            {
+                ClientSecrets = clientSecrets,
+                Scopes = DriveScopes,
+                DataStore = _tokenStore
+            });
+
+            var credential = new UserCredential(flow, userKey, token);
+            PosixPermissionHelper.EnforcePrivateDirectoryFiles0600(TokensDirectoryPath);
+            return credential;
         }
         catch (Exception ex)
         {
@@ -778,26 +813,100 @@ public sealed class AuthCredentialManager : IAuthCredentialManager
         }
     }
 
-    private static async Task ValidateDesktopOAuthJsonAsync(string sourceJsonPath, CancellationToken cancellationToken)
+    public static bool TryValidateDesktopOAuthJson(string sourceJsonPath, out string errorCode, out string? projectId)
     {
-        await using (var validationStream = File.OpenRead(sourceJsonPath))
+        errorCode = string.Empty;
+        projectId = null;
+
+        if (string.IsNullOrWhiteSpace(sourceJsonPath) || !File.Exists(sourceJsonPath))
         {
-            using var jsonDoc = await JsonDocument.ParseAsync(validationStream, cancellationToken: cancellationToken);
+            errorCode = "not_found";
+            return false;
+        }
+
+        if (!sourceJsonPath.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+        {
+            errorCode = "not_json";
+            return false;
+        }
+
+        try
+        {
+            var info = new FileInfo(sourceJsonPath);
+            if (info.Length <= 0 || info.Length > 256 * 1024)
+            {
+                errorCode = "invalid_size";
+                return false;
+            }
+
+            using var stream = File.OpenRead(sourceJsonPath);
+            using var jsonDoc = JsonDocument.Parse(stream);
             var root = jsonDoc.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
             {
-                throw new InvalidDataException("Invalid Google OAuth2 client credentials JSON.");
+                errorCode = "invalid_structure";
+                return false;
             }
 
             if (root.TryGetProperty("web", out _) && !root.TryGetProperty("installed", out _))
             {
-                throw new InvalidDataException("OAuth2 credentials of type 'web' are not supported. Create a Desktop ('installed') OAuth 2.0 Client ID in Google Cloud Console.");
+                errorCode = "web_not_supported";
+                return false;
             }
 
-            if (!root.TryGetProperty("installed", out _))
+            if (!root.TryGetProperty("installed", out var installed) || installed.ValueKind != JsonValueKind.Object)
             {
-                throw new InvalidDataException("Google OAuth2 JSON must contain an 'installed' Desktop client configuration.");
+                errorCode = "missing_installed";
+                return false;
             }
+
+            var clientId = installed.TryGetProperty("client_id", out var cidProp) && cidProp.ValueKind == JsonValueKind.String
+                ? cidProp.GetString()?.Trim()
+                : null;
+            var clientSecret = installed.TryGetProperty("client_secret", out var secProp) && secProp.ValueKind == JsonValueKind.String
+                ? secProp.GetString()?.Trim()
+                : null;
+            var hasAuthUri = installed.TryGetProperty("auth_uri", out var authProp) &&
+                             authProp.ValueKind == JsonValueKind.String &&
+                             !string.IsNullOrWhiteSpace(authProp.GetString());
+            var hasTokenUri = installed.TryGetProperty("token_uri", out var tokProp) &&
+                              tokProp.ValueKind == JsonValueKind.String &&
+                              !string.IsNullOrWhiteSpace(tokProp.GetString());
+
+            if (string.IsNullOrWhiteSpace(clientId) ||
+                !clientId.EndsWith(".apps.googleusercontent.com", StringComparison.OrdinalIgnoreCase) ||
+                string.IsNullOrWhiteSpace(clientSecret) ||
+                !hasAuthUri ||
+                !hasTokenUri)
+            {
+                errorCode = "invalid_oauth_fields";
+                return false;
+            }
+
+            if (installed.TryGetProperty("project_id", out var pidProp) && pidProp.ValueKind == JsonValueKind.String)
+            {
+                projectId = pidProp.GetString()?.Trim();
+            }
+
+            return true;
+        }
+        catch
+        {
+            errorCode = "malformed_json";
+            return false;
+        }
+    }
+
+    private static async Task ValidateDesktopOAuthJsonAsync(string sourceJsonPath, CancellationToken cancellationToken)
+    {
+        if (!TryValidateDesktopOAuthJson(sourceJsonPath, out var errorCode, out _))
+        {
+            throw new InvalidDataException(errorCode switch
+            {
+                "web_not_supported" => "OAuth2 credentials of type 'web' are not supported. Create a Desktop ('installed') OAuth 2.0 Client ID in Google Cloud Console.",
+                "missing_installed" => "Google OAuth2 JSON must contain an 'installed' Desktop client configuration.",
+                _ => "Invalid Google OAuth2 Desktop client credentials JSON."
+            });
         }
 
         await using var secretsStream = File.OpenRead(sourceJsonPath);

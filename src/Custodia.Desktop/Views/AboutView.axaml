@@ -8,9 +8,8 @@
   <ScrollViewer HorizontalScrollBarVisibility="Disabled"
                 VerticalScrollBarVisibility="Auto"
                 AllowAutoHide="False">
-    <StackPanel Margin="24,24,24,40"
+    <StackPanel Margin="28,24,28,40"
                 Spacing="20"
-                MaxWidth="940"
                 HorizontalAlignment="Stretch"
                 VerticalAlignment="Top">
       <!-- Compact header -->

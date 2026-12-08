@@ -108,13 +108,17 @@
                   Margin="0,0,6,0"
                   Content="{Binding Loc.CustomizeFolderButton}"
                   Command="{Binding CustomizeSelectedFolderCommand}" />
+          <Button Classes="m3-tonal m3-compact"
+                  Margin="0,0,6,0"
+                  Content="{Binding Loc.ChangeFolderLocationButton}"
+                  Command="{Binding RequestChangeSelectedFolderLocationCommand}" />
           <Button Classes="m3-danger-outlined m3-compact"
                   Content="{Binding Loc.RemoveButton}"
                   Command="{Binding RequestRemoveSelectedFolderCommand}" />
         </WrapPanel>
       </Border>
 
-      <Grid Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="10">
+      <Grid Grid.Row="1" RowDefinitions="Auto,Auto,*" RowSpacing="10">
         <!-- Inline remove folder confirmation banner -->
         <Border Grid.Row="0"
                 Classes="m3-banner-error"
@@ -138,7 +142,78 @@
           </Grid>
         </Border>
 
-        <Grid Grid.Row="1">
+        <!-- Inline change local folder and move files panel -->
+        <Border Grid.Row="1"
+                Classes="m3-card-elevated"
+                Padding="16,14"
+                IsVisible="{Binding IsChangeLocationVisible}">
+          <StackPanel Spacing="12">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+              <StackPanel Grid.Column="0" Spacing="2">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <PathIcon Width="14" Height="14" Foreground="{DynamicResource M3Primary}" Data="{StaticResource TundraFolderGeometry}" />
+                  <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource M3OnSurface}" Text="{Binding Loc.ChangeFolderLocationTitle}" />
+                  <TextBlock Classes="m3-meta" FontSize="12.5" Text="•" />
+                  <TextBlock Classes="m3-meta" FontSize="12.5" Text="{Binding ChangeLocationFolderTitle}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <TextBlock Classes="m3-meta" FontSize="11.5" FontFamily="monospace" Text="{Binding ChangeLocationCurrentPathSummary}" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+              <Button Grid.Column="1"
+                      Classes="m3-text m3-icon"
+                      Command="{Binding CancelChangeFolderLocationCommand}">
+                <PathIcon Width="12" Height="12" Foreground="{DynamicResource M3OnSurfaceVariant}" Data="{StaticResource TundraCloseGeometry}" />
+              </Button>
+            </Grid>
+
+            <StackPanel Spacing="6">
+              <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource M3OnSurfaceVariant}" Text="{Binding Loc.ChangeFolderDestinationLabel}" />
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <TextBox Grid.Column="0"
+                         Text="{Binding ChangeLocationNewPath}"
+                         IsEnabled="{Binding !IsChangingFolderLocation}" />
+                <Button Grid.Column="1"
+                        Classes="m3-tonal m3-compact"
+                        Content="{Binding Loc.ChangeFolderBrowseButton}"
+                        IsEnabled="{Binding !IsChangingFolderLocation}"
+                        Command="{Binding BrowseNewFolderLocationCommand}" />
+              </Grid>
+            </StackPanel>
+
+            <Border Classes="m3-card-inset" Padding="12,10">
+              <StackPanel Spacing="4">
+                <CheckBox IsChecked="{Binding MoveFilesOnLocationChange}"
+                          IsEnabled="{Binding !IsChangingFolderLocation}"
+                          Content="{Binding Loc.ChangeFolderMoveFilesCheckbox}" />
+                <TextBlock Classes="m3-meta"
+                           Margin="28,0,0,0"
+                           FontSize="11.5"
+                           Text="{Binding Loc.ChangeFolderMoveFilesHint}"
+                           TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+
+            <TextBlock FontSize="12"
+                       FontWeight="Medium"
+                       Foreground="{DynamicResource M3Error}"
+                       IsVisible="{Binding HasChangeLocationError}"
+                       Text="{Binding ChangeLocationErrorMessage}"
+                       TextWrapping="Wrap" />
+
+            <WrapPanel Orientation="Horizontal">
+              <Button Classes="m3-filled m3-compact"
+                      Margin="0,0,8,0"
+                      Content="{Binding Loc.ChangeFolderConfirmButton}"
+                      IsEnabled="{Binding !IsChangingFolderLocation}"
+                      Command="{Binding ConfirmChangeFolderLocationCommand}" />
+              <Button Classes="m3-outlined m3-compact"
+                      Content="{Binding Loc.CancelButton}"
+                      IsEnabled="{Binding !IsChangingFolderLocation}"
+                      Command="{Binding CancelChangeFolderLocationCommand}" />
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+
+        <Grid Grid.Row="2">
           <Border Classes="m3-card"
                   Padding="28,32"
                   VerticalAlignment="Top"
@@ -189,6 +264,7 @@
                       <MenuItem Header="{Binding ModeToggleButtonLabel}" Command="{Binding ToggleModeCommand}" />
                       <MenuItem Header="{Binding Loc.OpenLocalFolderMenu}" Command="{Binding OpenLocalFolderCommand}" />
                       <MenuItem Header="{Binding Loc.CustomizeFolderButton}" Command="{Binding ToggleCustomizeCommand}" />
+                      <MenuItem Header="{Binding Loc.ChangeFolderLocationButton}" Command="{Binding ChangeLocationCommand}" />
                       <Separator />
                       <MenuItem Header="{Binding Loc.RemoveButton}" Command="{Binding RemoveCommand}" />
                     </ContextMenu>
@@ -268,23 +344,16 @@
                                    TextWrapping="Wrap" />
                       </StackPanel>
 
-                      <!-- Animated folder sync status beacon -->
+                      <!-- Folder sync status beacon -->
                       <Grid Grid.Column="4"
                             Width="32" Height="32"
                             VerticalAlignment="Center"
                             ToolTip.Tip="{Binding StateDisplay}">
-                        <Border Classes="m3-beacon-halo"
-                                Width="28" Height="28"
-                                CornerRadius="14"
-                                BorderThickness="2"
-                                BorderBrush="{DynamicResource M3Success}"
-                                IsVisible="{Binding IsActiveMonitoring}" />
                         <Border Width="28" Height="28"
                                 CornerRadius="14"
                                 Background="{DynamicResource M3SuccessContainer}"
                                 IsVisible="{Binding IsActiveMonitoring}">
-                          <PathIcon Classes="m3-beacon-core"
-                                    Width="14" Height="14"
+                          <PathIcon Width="14" Height="14"
                                     Foreground="{DynamicResource M3Success}"
                                     Data="{StaticResource TundraCloudSyncGeometry}" />
                         </Border>
@@ -302,6 +371,7 @@
                           <PathIcon Classes="m3-spinning"
                                     Width="14" Height="14"
                                     Foreground="{DynamicResource M3Primary}"
+                                    IsVisible="{Binding IsSyncing}"
                                     Data="{StaticResource TundraRefreshGeometry}">
                             <PathIcon.RenderTransform>
                               <RotateTransform />
@@ -325,6 +395,7 @@
                           <PathIcon Classes="m3-error-pulse"
                                     Width="14" Height="14"
                                     Foreground="{DynamicResource M3ErrorAccent}"
+                                    IsVisible="{Binding IsErrorState}"
                                     Data="{StaticResource TundraAlertGeometry}">
                             <PathIcon.RenderTransform>
                               <TranslateTransform />

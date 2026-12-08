@@ -62,7 +62,11 @@ public sealed partial class SyncFolderItemViewModel : ViewModelBase
 
     public ObservableCollection<FolderColorChoice> ColorChoices { get; } = [];
     public ObservableCollection<FolderIconChoice> IconChoices { get; } = [];
-    public string LocalPath { get; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DisplayTitle))]
+    private string _localPath = string.Empty;
+
     public string RemoteFolderId { get; }
     public string RemoteFolderName { get; }
 
@@ -92,7 +96,7 @@ public sealed partial class SyncFolderItemViewModel : ViewModelBase
         _parent = parent;
         Loc = localization;
         Id = model.Id;
-        LocalPath = model.LocalPath;
+        _localPath = model.LocalPath;
         RemoteFolderId = model.RemoteFolderId;
         RemoteFolderName = model.RemoteFolderName;
         _mode = model.Mode;
@@ -112,6 +116,7 @@ public sealed partial class SyncFolderItemViewModel : ViewModelBase
 
     public void UpdateFrom(LocalSyncFolder model)
     {
+        LocalPath = model.LocalPath;
         Mode = model.Mode;
         State = model.State;
         IsPaused = model.IsPaused;
@@ -313,6 +318,9 @@ public sealed partial class SyncFolderItemViewModel : ViewModelBase
     }
 
     [RelayCommand]
+    private void ChangeLocation() => _parent.RequestChangeFolderLocation(Id);
+
+    [RelayCommand]
     private void Remove() => _parent.RequestRemoveFolder(Id);
 }
 
@@ -388,6 +396,36 @@ public sealed partial class SyncFoldersViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(IsRemoveConfirmVisible))]
     [NotifyPropertyChangedFor(nameof(RemoveConfirmPromptText))]
     private string? _pendingRemoveFolderId;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsChangeLocationVisible))]
+    [NotifyPropertyChangedFor(nameof(ChangeLocationCurrentPathSummary))]
+    private string? _changingLocationFolderId;
+
+    [ObservableProperty]
+    private string _changeLocationCurrentPath = string.Empty;
+
+    [ObservableProperty]
+    private string _changeLocationNewPath = string.Empty;
+
+    [ObservableProperty]
+    private string _changeLocationFolderTitle = string.Empty;
+
+    [ObservableProperty]
+    private bool _moveFilesOnLocationChange = true;
+
+    [ObservableProperty]
+    private bool _isChangingFolderLocation;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasChangeLocationError))]
+    private string _changeLocationErrorMessage = string.Empty;
+
+    public bool IsChangeLocationVisible => !string.IsNullOrWhiteSpace(ChangingLocationFolderId);
+    public bool HasChangeLocationError => !string.IsNullOrWhiteSpace(ChangeLocationErrorMessage);
+    public string ChangeLocationCurrentPathSummary => string.IsNullOrWhiteSpace(ChangeLocationCurrentPath)
+        ? string.Empty
+        : Loc.Format("ChangeFolderCurrentPathFmt", ChangeLocationCurrentPath);
 
     public bool IsRemoveConfirmVisible => !string.IsNullOrWhiteSpace(PendingRemoveFolderId);
     public string RemoveConfirmPromptText
@@ -585,6 +623,97 @@ public sealed partial class SyncFoldersViewModel : ViewModelBase
     private void CustomizeSelectedFolder()
     {
         SelectedFolder?.ToggleCustomizeCommand.Execute(null);
+    }
+
+    [RelayCommand]
+    private void RequestChangeSelectedFolderLocation()
+    {
+        if (SelectedFolder is not null)
+        {
+            RequestChangeFolderLocation(SelectedFolder.Id);
+        }
+    }
+
+    public void RequestChangeFolderLocation(string folderId)
+    {
+        var folder = Folders.FirstOrDefault(f => string.Equals(f.Id, folderId, StringComparison.Ordinal));
+        if (folder is null)
+        {
+            return;
+        }
+
+        PendingRemoveFolderId = null;
+        ChangeLocationErrorMessage = string.Empty;
+        ChangingLocationFolderId = folder.Id;
+        ChangeLocationFolderTitle = folder.DisplayTitle;
+        ChangeLocationCurrentPath = folder.LocalPath;
+        ChangeLocationNewPath = folder.LocalPath;
+        MoveFilesOnLocationChange = true;
+    }
+
+    [RelayCommand]
+    private async Task BrowseNewFolderLocationAsync()
+    {
+        if (PickLocalFolderCallback is null)
+        {
+            return;
+        }
+
+        var selected = await PickLocalFolderCallback.Invoke();
+        if (!string.IsNullOrWhiteSpace(selected))
+        {
+            ChangeLocationNewPath = selected;
+            ChangeLocationErrorMessage = string.Empty;
+        }
+    }
+
+    [RelayCommand]
+    private void CancelChangeFolderLocation()
+    {
+        ChangingLocationFolderId = null;
+        ChangeLocationCurrentPath = string.Empty;
+        ChangeLocationNewPath = string.Empty;
+        ChangeLocationFolderTitle = string.Empty;
+        ChangeLocationErrorMessage = string.Empty;
+    }
+
+    [RelayCommand]
+    private async Task ConfirmChangeFolderLocationAsync()
+    {
+        if (string.IsNullOrWhiteSpace(ChangingLocationFolderId) || IsChangingFolderLocation)
+        {
+            return;
+        }
+
+        var folderId = ChangingLocationFolderId;
+        var destination = ChangeLocationNewPath.Trim();
+        var moveFiles = MoveFilesOnLocationChange;
+
+        if (string.IsNullOrWhiteSpace(destination))
+        {
+            ChangeLocationErrorMessage = Loc.Format("ChangeFolderLocationErrorFmt", "caminho inválido");
+            return;
+        }
+
+        IsChangingFolderLocation = true;
+        ChangeLocationErrorMessage = string.Empty;
+        try
+        {
+            var updated = await _syncService.ChangeSyncFolderLocationAsync(folderId, destination, moveFiles);
+            await RefreshFoldersAsync();
+            StatusMessage = moveFiles
+                ? Loc.Format("ChangeFolderLocationSuccessMovedFmt", updated.LocalPath)
+                : Loc.Format("ChangeFolderLocationSuccessFmt", updated.LocalPath);
+            CancelChangeFolderLocation();
+        }
+        catch (Exception ex)
+        {
+            ChangeLocationErrorMessage = Loc.Format("ChangeFolderLocationErrorFmt", ex.Message);
+        }
+        finally
+        {
+            IsChangingFolderLocation = false;
+        }
     }
 
     [RelayCommand]

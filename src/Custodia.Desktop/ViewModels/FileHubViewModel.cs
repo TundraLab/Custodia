@@ -5,6 +5,8 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Google;
+using Google.Apis.Auth.OAuth2.Responses;
 using TundraDrive.Core.Configuration;
 using TundraDrive.Core.Drive;
 using TundraDrive.Core.Models;
@@ -67,7 +69,7 @@ public sealed partial class FileHubItemViewModel : ObservableObject, IDisposable
     internal static IBrush DefaultMutedBrush => ThemeAccentService.ResolveThemeBrush("#C4C6D0", "#44474F");
     private static IBrush StarGoldBrush => ThemeAccentService.ResolveThemeBrush("#F5C26B", "#9A5B00");
     private const string StarFilledIconSvg = "M 12.0,2.16 L 15.0,8.39 L 21.79,9.28 L 16.79,14.06 L 18.01,20.85 L 12.0,17.51 L 5.99,20.85 L 7.21,14.06 L 2.21,9.28 L 9.0,8.39 Z";
-    private const string StarOutlineIconSvg = "M 12.0,1.36 L 15.23,8.06 L 22.56,9.02 L 17.16,14.18 L 18.49,21.52 L 12.0,17.92 L 5.51,21.52 L 6.84,14.18 L 1.44,9.02 L 8.77,8.06 Z M 10.43,10.37 L 6.94,10.82 L 9.54,13.3 L 8.91,16.77 L 12.0,15.06 L 15.09,16.77 L 14.46,13.3 L 17.06,10.82 L 13.57,10.37 L 12.0,7.11 Z";
+    internal const string StarOutlineIconSvg = "M 12.0,1.36 L 15.23,8.06 L 22.56,9.02 L 17.16,14.18 L 18.49,21.52 L 12.0,17.92 L 5.51,21.52 L 6.84,14.18 L 1.44,9.02 L 8.77,8.06 Z M 10.43,10.37 L 6.94,10.82 L 9.54,13.3 L 8.91,16.77 L 12.0,15.06 L 15.09,16.77 L 14.46,13.3 L 17.06,10.82 L 13.57,10.37 L 12.0,7.11 Z";
 
     private bool _isDisposed;
 
@@ -186,6 +188,10 @@ public sealed partial class FileHubViewModel : ViewModelBase, IDisposable
     private readonly FilePreviewService _previewService;
     private readonly IAppSettingsService? _settingsService;
     private EventHandler? _themeChangedHandler;
+    private EventHandler<string>? _languageChangedHandler;
+    private EventHandler<AppSettings>? _settingsChangedHandler;
+    private bool _suppressVideoPlayerSave;
+    private int _isOpeningMedia;
     private CancellationTokenSource? _previewCts;
     private Task? _inFlightPreviewTask;
     private CancellationTokenSource? _thumbnailCts;
@@ -275,6 +281,8 @@ public sealed partial class FileHubViewModel : ViewModelBase, IDisposable
     [NotifyPropertyChangedFor(nameof(CanRenameSelected))]
     [NotifyPropertyChangedFor(nameof(CanMoveSelected))]
     [NotifyPropertyChangedFor(nameof(CanOpenSelectedInDrive))]
+    [NotifyPropertyChangedFor(nameof(SelectedItemFavoriteIconBrush))]
+    [NotifyPropertyChangedFor(nameof(SelectedItemFavoriteIconData))]
     private FileHubItemViewModel? _selectedItem;
 
     [ObservableProperty]
@@ -363,11 +371,17 @@ public sealed partial class FileHubViewModel : ViewModelBase, IDisposable
     private bool _isCustomizeFolderOpen;
 
     [ObservableProperty]
+    private bool _isDragOverActive;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasShareLink))]
     private bool _isShareOpen;
 
     [ObservableProperty]
     private bool _isShareBusy;
+
+    [ObservableProperty]
+    private bool _canManageSharePermissions = true;
 
     [ObservableProperty]
     private string _shareTargetTitle = string.Empty;
@@ -436,6 +450,7 @@ public sealed partial class FileHubViewModel : ViewModelBase, IDisposable
     [NotifyPropertyChangedFor(nameof(CanDownloadSelected))]
     [NotifyPropertyChangedFor(nameof(CanOpenSelectedInDrive))]
     [NotifyPropertyChangedFor(nameof(CanShareSelected))]
+    [NotifyPropertyChangedFor(nameof(CanViewVersionHistory))]
     [NotifyPropertyChangedFor(nameof(CanToggleFavoriteSelected))]
     [NotifyPropertyChangedFor(nameof(FavoriteSelectedLabel))]
     [NotifyPropertyChangedFor(nameof(CanTrashSelected))]
@@ -508,6 +523,13 @@ public sealed partial class FileHubViewModel : ViewModelBase, IDisposable
     public bool IsPdfPreview => CurrentPreviewKind == PreviewKind.Pdf;
     public bool IsTextPreview => CurrentPreviewKind == PreviewKind.Text;
     public bool HasVisualBitmap => PreviewBitmap is not null && CurrentPreviewKind is PreviewKind.Image or PreviewKind.Video or PreviewKind.Audio or PreviewKind.Pdf;
+    public IBrush SelectedItemFavoriteIconBrush => SelectedItem?.FavoriteIconBrush ?? FileHubItemViewModel.DefaultMutedBrush;
+    public string SelectedItemFavoriteIconData => SelectedItem?.FavoriteIconData ?? FileHubItemViewModel.StarOutlineIconSvg;
+    public ObservableCollection<VideoPlayerOption> VideoPlayerOptions { get; } = [];
+
+    [ObservableProperty]
+    private int _selectedVideoPlayerIndex;
+
     public string PdfPageDisplay => TotalPdfPages > 1
         ? Loc.Format("PreviewPageOfFmt", CurrentPdfPage, TotalPdfPages)
         : Loc.Format("PreviewPageFmt", CurrentPdfPage);
@@ -572,6 +594,16 @@ public sealed partial class FileHubViewModel : ViewModelBase, IDisposable
         SyncBreadcrumbsFromActiveMode();
         RebuildFilterOptions();
         RebuildShareRoleOptions();
+        RefreshVideoPlayerOptions();
+
+        _languageChangedHandler = (_, _) => RefreshVideoPlayerOptions();
+        Loc.LanguageChanged += _languageChangedHandler;
+        if (_settingsService is not null)
+        {
+            _settingsChangedHandler = (_, _) => Dispatcher.UIThread.Post(RefreshVideoPlayerOptions);
+            _settingsService.SettingsChanged += _settingsChangedHandler;
+        }
+
         ApplyAccount(_syncService.CurrentAccount);
 
         Loc.LanguageChanged += (_, _) =>
@@ -804,12 +836,85 @@ public sealed partial class FileHubViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(CanDownloadSelected));
         OnPropertyChanged(nameof(CanOpenSelectedInDrive));
         OnPropertyChanged(nameof(CanShareSelected));
+        OnPropertyChanged(nameof(CanViewVersionHistory));
         OnPropertyChanged(nameof(CanToggleFavoriteSelected));
         OnPropertyChanged(nameof(FavoriteSelectedLabel));
         OnPropertyChanged(nameof(CanTrashSelected));
         OnPropertyChanged(nameof(CanRestoreSelected));
         OnPropertyChanged(nameof(CanDeleteSelectedPermanently));
         OnPropertyChanged(nameof(SelectionCountDisplay));
+        OnPropertyChanged(nameof(SelectedItemFavoriteIconBrush));
+        OnPropertyChanged(nameof(SelectedItemFavoriteIconData));
+    }
+
+    public void RefreshVideoPlayerOptions()
+    {
+        _suppressVideoPlayerSave = true;
+        try
+        {
+            var detected = VideoPlayerLauncher.DetectAvailablePlayers(
+                Loc.Text("VideoPlayerAutoOption"),
+                Loc.Text("VideoPlayerSystemOption"),
+                Loc.Text("VideoPlayerCustomOption"));
+
+            var preferredId = VideoPlayerLauncher.NormalizePlayerId(_settingsService?.Current.PreferredVideoPlayer);
+
+            VideoPlayerOptions.Clear();
+            foreach (var option in detected)
+            {
+                VideoPlayerOptions.Add(option);
+            }
+
+            var matchIndex = -1;
+            for (var i = 0; i < VideoPlayerOptions.Count; i++)
+            {
+                if (string.Equals(VideoPlayerOptions[i].Id, preferredId, StringComparison.OrdinalIgnoreCase))
+                {
+                    matchIndex = i;
+                    break;
+                }
+            }
+
+            SelectedVideoPlayerIndex = matchIndex >= 0 ? matchIndex : 0;
+        }
+        finally
+        {
+            _suppressVideoPlayerSave = false;
+        }
+    }
+
+    partial void OnSelectedVideoPlayerIndexChanged(int value)
+    {
+        if (_suppressVideoPlayerSave || _settingsService is null || value < 0 || value >= VideoPlayerOptions.Count)
+        {
+            return;
+        }
+
+        var selected = VideoPlayerOptions[value];
+        var currentPreferred = VideoPlayerLauncher.NormalizePlayerId(_settingsService.Current.PreferredVideoPlayer);
+        if (string.Equals(currentPreferred, selected.Id, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        _ = SavePreferredVideoPlayerAsync(selected.Id);
+    }
+
+    private async Task SavePreferredVideoPlayerAsync(string playerId)
+    {
+        if (_settingsService is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _settingsService.Current.PreferredVideoPlayer = playerId;
+            await _settingsService.SaveAsync(_settingsService.Current);
+        }
+        catch
+        {
+        }
     }
 
     partial void OnSelectedSourceFilterIndexChanged(int value)
@@ -832,6 +937,7 @@ public sealed partial class FileHubViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(TrashTabDisplay));
         OnPropertyChanged(nameof(CanEmptyTrash));
         OnPropertyChanged(nameof(CanShareSelected));
+        OnPropertyChanged(nameof(CanViewVersionHistory));
         OnPropertyChanged(nameof(CanToggleFavoriteSelected));
         OnPropertyChanged(nameof(FavoriteSelectedLabel));
         OnPropertyChanged(nameof(CanTrashSelected));
@@ -1407,6 +1513,7 @@ public sealed partial class FileHubViewModel : ViewModelBase, IDisposable
         ShareFeedbackMessage = string.Empty;
         ShareLinkUrl = string.Empty;
         ShareAnyoneRole = "none";
+        CanManageSharePermissions = true;
         SharePermissions.Clear();
         IsShareOpen = true;
         OnPropertyChanged(nameof(ShareAnyoneStatusText));
@@ -1440,7 +1547,7 @@ public sealed partial class FileHubViewModel : ViewModelBase, IDisposable
         }
         catch (Exception ex)
         {
-            ShareFeedbackMessage = Loc.Format("FileHubErrorFmt", ex.Message);
+            ShareFeedbackMessage = FormatDriveShareError(ex);
         }
         finally
         {
@@ -1486,7 +1593,7 @@ public sealed partial class FileHubViewModel : ViewModelBase, IDisposable
         }
         catch (Exception ex)
         {
-            ShareFeedbackMessage = Loc.Format("FileHubErrorFmt", ex.Message);
+            ShareFeedbackMessage = FormatDriveShareError(ex);
         }
         finally
         {
@@ -1507,13 +1614,16 @@ public sealed partial class FileHubViewModel : ViewModelBase, IDisposable
         {
             var link = await _syncService.EnableAnyoneLinkAsync(_shareTargetRemoteId, _shareTargetName ?? string.Empty, canEdit);
             ShareLinkUrl = link;
-            await CopyToClipboardAsync(link);
             await ReloadShareStateAsync();
-            ShareFeedbackMessage = Loc.Text("ShareLinkCopiedMessage");
+            await CopyToClipboardAsync(link);
+            if (string.IsNullOrWhiteSpace(ShareFeedbackMessage))
+            {
+                ShareFeedbackMessage = Loc.Text("ShareLinkCopiedMessage");
+            }
         }
         catch (Exception ex)
         {
-            ShareFeedbackMessage = Loc.Format("FileHubErrorFmt", ex.Message);
+            ShareFeedbackMessage = FormatDriveShareError(ex);
         }
         finally
         {
@@ -1537,7 +1647,7 @@ public sealed partial class FileHubViewModel : ViewModelBase, IDisposable
         }
         catch (Exception ex)
         {
-            ShareFeedbackMessage = Loc.Format("FileHubErrorFmt", ex.Message);
+            ShareFeedbackMessage = FormatDriveShareError(ex);
         }
         finally
         {
@@ -1556,9 +1666,24 @@ public sealed partial class FileHubViewModel : ViewModelBase, IDisposable
         try
         {
             var link = await _driveClient.GetShareLinkAsync(_shareTargetRemoteId);
-            var perms = await _syncService.GetRemotePermissionsAsync(_shareTargetRemoteId);
-
             ShareLinkUrl = link ?? $"https://drive.google.com/file/d/{Uri.EscapeDataString(_shareTargetRemoteId)}/view";
+
+            IReadOnlyList<DrivePermissionEntry> perms;
+            try
+            {
+                perms = await _syncService.GetRemotePermissionsAsync(_shareTargetRemoteId);
+                CanManageSharePermissions = true;
+            }
+            catch (GoogleApiException ex) when (ex.HttpStatusCode == System.Net.HttpStatusCode.Forbidden)
+            {
+                CanManageSharePermissions = false;
+                ShareAnyoneRole = "none";
+                OnPropertyChanged(nameof(ShareAnyoneStatusText));
+                SharePermissions.Clear();
+                ShareFeedbackMessage = Loc.Text("ShareInsufficientPermissionsHint");
+                return;
+            }
+
             var anyone = perms.FirstOrDefault(p => string.Equals(p.Type, "anyone", StringComparison.OrdinalIgnoreCase));
             ShareAnyoneRole = anyone is not null
                 ? (string.Equals(anyone.Role, "writer", StringComparison.OrdinalIgnoreCase) ? "writer" : "reader")
@@ -1592,12 +1717,44 @@ public sealed partial class FileHubViewModel : ViewModelBase, IDisposable
         }
         catch (Exception ex)
         {
-            ShareFeedbackMessage = Loc.Format("FileHubErrorFmt", ex.Message);
+            ShareFeedbackMessage = FormatDriveShareError(ex);
         }
         finally
         {
             IsShareBusy = false;
         }
+    }
+
+    private string FormatDriveShareError(Exception ex)
+    {
+        if (ex is TokenResponseException ||
+            (ex is GoogleApiException apiAuth && apiAuth.HttpStatusCode == System.Net.HttpStatusCode.Unauthorized) ||
+            ex.Message.Contains("invalid_grant", StringComparison.OrdinalIgnoreCase) ||
+            ex.Message.Contains("Token has been expired or revoked", StringComparison.OrdinalIgnoreCase))
+        {
+            return Loc.Text("ShareSessionExpiredError");
+        }
+
+        if (ex is GoogleApiException apiEx)
+        {
+            if (apiEx.HttpStatusCode == System.Net.HttpStatusCode.Forbidden)
+            {
+                return Loc.Text("SharePermissionDeniedError");
+            }
+
+            if (apiEx.HttpStatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                return Loc.Text("ShareNotFoundError");
+            }
+
+            var clean = apiEx.Error?.Message;
+            if (!string.IsNullOrWhiteSpace(clean))
+            {
+                return Loc.Format("FileHubErrorFmt", clean);
+            }
+        }
+
+        return Loc.Format("FileHubErrorFmt", ex.Message);
     }
 
     [RelayCommand]
@@ -1820,10 +1977,22 @@ public sealed partial class FileHubViewModel : ViewModelBase, IDisposable
     private async Task OpenPreviewedItemAsync()
     {
         if (!string.IsNullOrWhiteSpace(_previewLocalFilePath) &&
-            File.Exists(_previewLocalFilePath) &&
-            OpenLocalFileCallback is not null)
+            File.Exists(_previewLocalFilePath))
         {
-            await OpenLocalFileCallback.Invoke(_previewLocalFilePath);
+            await LaunchLocalMediaPathAsync(_previewLocalFilePath, _previewedItem?.Name ?? PreviewFileName);
+            return;
+        }
+
+        if (_previewedItem is { } previewed &&
+            FilePreviewService.IsMediaFile(previewed.Name, previewed.MimeType, previewed.IsGoogleWorkspaceDoc))
+        {
+            await OpenMediaLocallyAsync(
+                previewed.LocalFullPath,
+                previewed.RemoteFileId,
+                previewed.Name,
+                previewed.MimeType,
+                previewed.IsGoogleWorkspaceDoc,
+                previewed.SizeBytes);
             return;
         }
 
@@ -1850,6 +2019,7 @@ public sealed partial class FileHubViewModel : ViewModelBase, IDisposable
         IsAudioPlaying = false;
         IsPreviewVisible = false;
         _previewedItem = null;
+        _previewLocalFilePath = string.Empty;
         PreviewTextContent = null;
         ReplacePreviewBitmap(null);
     }
@@ -1961,6 +2131,18 @@ public sealed partial class FileHubViewModel : ViewModelBase, IDisposable
             _themeChangedHandler = null;
         }
 
+        if (_languageChangedHandler is not null)
+        {
+            Loc.LanguageChanged -= _languageChangedHandler;
+            _languageChangedHandler = null;
+        }
+
+        if (_settingsChangedHandler is not null && _settingsService is not null)
+        {
+            _settingsService.SettingsChanged -= _settingsChangedHandler;
+            _settingsChangedHandler = null;
+        }
+
         _previewCts?.Cancel();
         _previewCts?.Dispose();
         _previewCts = null;
@@ -1974,7 +2156,7 @@ public sealed partial class FileHubViewModel : ViewModelBase, IDisposable
     }
 
     [RelayCommand]
-    private void ToggleAudioPlayback()
+    private async Task ToggleAudioPlaybackAsync()
     {
         if (IsAudioPlaying)
         {
@@ -1983,25 +2165,88 @@ public sealed partial class FileHubViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(_previewLocalFilePath))
+        var localPath = await ResolvePreviewMediaPathAsync();
+        if (string.IsNullOrWhiteSpace(localPath) || !File.Exists(localPath))
         {
             return;
         }
 
         IsAudioPlaying = true;
-        _previewService.PlayAudio(_previewLocalFilePath, () =>
+        _previewService.PlayAudio(localPath, () =>
         {
             Dispatcher.UIThread.Post(() => IsAudioPlaying = false);
         });
     }
 
     [RelayCommand]
-    private void PlayVideo()
+    private async Task PlayVideoAsync()
     {
-        if (!string.IsNullOrWhiteSpace(_previewLocalFilePath))
+        var localPath = await ResolvePreviewMediaPathAsync();
+        if (!string.IsNullOrWhiteSpace(localPath) && File.Exists(localPath))
         {
-            FilePreviewService.PlayVideoExternal(_previewLocalFilePath, PreviewFileName);
+            await LaunchLocalMediaPathAsync(localPath, PreviewFileName);
         }
+    }
+
+    private async Task<string?> ResolvePreviewMediaPathAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(_previewLocalFilePath) && File.Exists(_previewLocalFilePath))
+        {
+            return _previewLocalFilePath;
+        }
+
+        if (_previewedItem is not { } item ||
+            !FilePreviewService.IsMediaFile(item.Name, item.MimeType, item.IsGoogleWorkspaceDoc))
+        {
+            return null;
+        }
+
+        if (!_driveClient.IsConnected)
+        {
+            StatusSummary = Loc.Text("ConnectBeforeSync");
+            return null;
+        }
+
+        if (!_syncService.IsOnline)
+        {
+            StatusSummary = Loc.Text("OfflineModeNotice");
+            return null;
+        }
+
+        if (Interlocked.CompareExchange(ref _isOpeningMedia, 1, 0) != 0)
+        {
+            return null;
+        }
+
+        IsPreviewLoading = true;
+        StatusSummary = Loc.Format("OpeningMediaLocallyFmt", item.Name);
+        try
+        {
+            var resolved = await _previewService.EnsureLocalMediaFileAsync(
+                item.Name,
+                item.LocalFullPath,
+                item.RemoteFileId,
+                item.IsGoogleWorkspaceDoc,
+                item.MimeType,
+                expectedSizeBytes: item.SizeBytes);
+            if (!string.IsNullOrWhiteSpace(resolved) && File.Exists(resolved))
+            {
+                _previewLocalFilePath = resolved;
+                StatusSummary = string.Empty;
+                return resolved;
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusSummary = Loc.Format("FileHubErrorFmt", ex.Message);
+        }
+        finally
+        {
+            IsPreviewLoading = false;
+            Interlocked.Exchange(ref _isOpeningMedia, 0);
+        }
+
+        return null;
     }
 
     [RelayCommand]
@@ -3042,6 +3287,9 @@ public sealed partial class FileHubViewModel : ViewModelBase, IDisposable
 
         var nodeId = node.Id;
         var nodeName = node.Name;
+        var nodeMimeType = node.MimeType;
+        var isWorkspaceDoc = node.IsGoogleWorkspaceDoc;
+        var isMedia = FilePreviewService.IsMediaFile(nodeName, nodeMimeType, isWorkspaceDoc);
         var (iconData, iconBrush, isVideo) = ResolveFileVisualStyle(node.Name, node.MimeType);
         FileHubItemViewModel? item = null;
         item = new FileHubItemViewModel
@@ -3064,7 +3312,7 @@ public sealed partial class FileHubViewModel : ViewModelBase, IDisposable
             ThumbnailLink = node.ThumbnailLink,
             FileIconData = iconData,
             FileIconBrush = iconBrush,
-            ActionLabel = isSynced ? Loc.Text("FileHubOpenLocal") : Loc.Text("FileHubOpenDrive"),
+            ActionLabel = (isSynced || isMedia) ? Loc.Text("FileHubOpenLocal") : Loc.Text("FileHubOpenDrive"),
             DownloadLabel = Loc.Text("DownloadButton"),
             PreviewLabel = Loc.Text("PreviewButton"),
             OpenInDriveLabel = Loc.Text("OpenInDriveButton"),
@@ -3073,7 +3321,7 @@ public sealed partial class FileHubViewModel : ViewModelBase, IDisposable
             CopyLinkLabel = Loc.Text("CopyDriveLinkMenu"),
             AddToFavoritesLabel = Loc.Text("AddToFavoritesButton"),
             RemoveFromFavoritesLabel = Loc.Text("RemoveFromFavoritesButton"),
-            OpenActionCommand = new AsyncRelayCommand(() => OpenFileItemAsync(isSynced, resolvedLocalPath, nodeId)),
+            OpenActionCommand = new AsyncRelayCommand(() => OpenFileItemAsync(isSynced, resolvedLocalPath, nodeId, nodeName, nodeMimeType, isWorkspaceDoc, node.SizeBytes)),
             DownloadCommand = new AsyncRelayCommand(() => DownloadFileAsync(nodeId, nodeName, node.SizeBytes, node.IsGoogleWorkspaceDoc, node.MimeType)),
             OpenInDriveCommand = new AsyncRelayCommand(() => OpenRemoteInDriveBrowserAsync(nodeId, false)),
             TrashCommand = new AsyncRelayCommand(() => MoveToTrashAsync(nodeId, nodeName)),
@@ -3093,7 +3341,11 @@ public sealed partial class FileHubViewModel : ViewModelBase, IDisposable
             return Task.CompletedTask;
         }
 
-        if (!item.IsFolder && !item.HasLocalFile && item.PreviewCommand is not null)
+        if (!item.IsFolder &&
+            !item.HasLocalFile &&
+            !item.IsInTrash &&
+            !FilePreviewService.IsMediaFile(item.Name, item.MimeType, item.IsGoogleWorkspaceDoc) &&
+            item.PreviewCommand is not null)
         {
             return item.PreviewCommand.ExecuteAsync(null);
         }
@@ -3778,6 +4030,7 @@ public sealed partial class FileHubViewModel : ViewModelBase, IDisposable
         _previewService.StopAudio();
         IsAudioPlaying = false;
         _previewedItem = item;
+        _previewLocalFilePath = string.Empty;
         IsPreviewVisible = true;
         IsPreviewLoading = true;
         PreviewFileName = item.Name;
@@ -4000,6 +4253,7 @@ public sealed partial class FileHubViewModel : ViewModelBase, IDisposable
             ? (FolderIconSvg, BrushMutedGray, false)
             : ResolveFileVisualStyle(fileName, null);
 
+        var isMedia = !entry.IsFolder && FilePreviewService.IsMediaFile(fileName, null, false);
         var isConnected = _driveClient.IsConnected;
         var effectiveRemoteId = isConnected ? remoteId : string.Empty;
         var isStarred = IsItemStarred(remoteId, fullLocalPath);
@@ -4021,7 +4275,7 @@ public sealed partial class FileHubViewModel : ViewModelBase, IDisposable
             RemoteFileId = effectiveRemoteId,
             FileIconData = iconData,
             FileIconBrush = iconBrush,
-            ActionLabel = existsLocally ? Loc.Text("FileHubOpenLocal") : Loc.Text("FileHubOpenDrive"),
+            ActionLabel = (existsLocally || isMedia) ? Loc.Text("FileHubOpenLocal") : Loc.Text("FileHubOpenDrive"),
             DownloadLabel = Loc.Text("DownloadButton"),
             PreviewLabel = Loc.Text("PreviewButton"),
             OpenInDriveLabel = Loc.Text("OpenInDriveButton"),
@@ -4030,7 +4284,7 @@ public sealed partial class FileHubViewModel : ViewModelBase, IDisposable
             CopyLinkLabel = Loc.Text("CopyDriveLinkMenu"),
             AddToFavoritesLabel = Loc.Text("AddToFavoritesButton"),
             RemoveFromFavoritesLabel = Loc.Text("RemoveFromFavoritesButton"),
-            OpenActionCommand = new AsyncRelayCommand(() => OpenFileItemAsync(existsLocally, fullLocalPath, effectiveRemoteId)),
+            OpenActionCommand = new AsyncRelayCommand(() => OpenFileItemAsync(existsLocally, fullLocalPath, effectiveRemoteId, fileName, null, false, entry.SizeBytes)),
             DownloadCommand = isConnected && !entry.IsFolder && !string.IsNullOrWhiteSpace(remoteId)
                 ? new AsyncRelayCommand(() => DownloadFileAsync(remoteId, fileName, entry.SizeBytes, false, null))
                 : null,
@@ -4147,8 +4401,15 @@ public sealed partial class FileHubViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        await CopyTextCallback.Invoke(text);
-        StatusSummary = Loc.Text("CopiedFeedbackFmt");
+        try
+        {
+            await CopyTextCallback.Invoke(text);
+            StatusSummary = Loc.Text("CopiedFeedbackFmt");
+        }
+        catch
+        {
+            // Non-fatal if desktop clipboard is temporarily unavailable.
+        }
     }
 
     private async Task OpenRemoteInDriveBrowserAsync(string remoteFileId, bool isFolder)
@@ -4619,11 +4880,24 @@ public sealed partial class FileHubViewModel : ViewModelBase, IDisposable
         }
     }
 
-    private async Task OpenFileItemAsync(bool existsLocally, string? localPath, string remoteFileId)
+    private async Task OpenFileItemAsync(
+        bool existsLocally,
+        string? localPath,
+        string remoteFileId,
+        string fileName,
+        string? mimeType,
+        bool isGoogleWorkspaceDoc,
+        long expectedSizeBytes = 0)
     {
-        if (existsLocally && !string.IsNullOrWhiteSpace(localPath) && OpenLocalFileCallback is not null)
+        if (existsLocally && !string.IsNullOrWhiteSpace(localPath) && File.Exists(localPath))
         {
-            await OpenLocalFileCallback.Invoke(localPath);
+            await LaunchLocalMediaPathAsync(localPath, fileName);
+            return;
+        }
+
+        if (FilePreviewService.IsMediaFile(fileName, mimeType, isGoogleWorkspaceDoc))
+        {
+            await OpenMediaLocallyAsync(localPath, remoteFileId, fileName, mimeType, isGoogleWorkspaceDoc, expectedSizeBytes);
             return;
         }
 
@@ -4631,6 +4905,100 @@ public sealed partial class FileHubViewModel : ViewModelBase, IDisposable
         {
             await OpenExternalUriCallback.Invoke(new Uri($"https://drive.google.com/file/d/{remoteFileId}/view"));
         }
+    }
+
+    private async Task OpenMediaLocallyAsync(
+        string? localPath,
+        string remoteFileId,
+        string fileName,
+        string? mimeType,
+        bool isGoogleWorkspaceDoc,
+        long expectedSizeBytes = 0)
+    {
+        if (!string.IsNullOrWhiteSpace(localPath) && File.Exists(localPath))
+        {
+            await LaunchLocalMediaPathAsync(localPath, fileName);
+            return;
+        }
+
+        if (!_driveClient.IsConnected)
+        {
+            StatusSummary = Loc.Text("ConnectBeforeSync");
+            return;
+        }
+
+        if (!_syncService.IsOnline)
+        {
+            StatusSummary = Loc.Text("OfflineModeNotice");
+            return;
+        }
+
+        if (Interlocked.CompareExchange(ref _isOpeningMedia, 1, 0) != 0)
+        {
+            return;
+        }
+
+        StatusSummary = Loc.Format("OpeningMediaLocallyFmt", fileName);
+        IsLoading = true;
+        try
+        {
+            var cachedPath = await _previewService.EnsureLocalMediaFileAsync(
+                fileName,
+                localPath,
+                remoteFileId,
+                isGoogleWorkspaceDoc,
+                mimeType,
+                expectedSizeBytes: expectedSizeBytes);
+            if (!string.IsNullOrWhiteSpace(cachedPath) && File.Exists(cachedPath))
+            {
+                if (_previewedItem is not null &&
+                    string.Equals(_previewedItem.RemoteFileId, remoteFileId, StringComparison.Ordinal))
+                {
+                    _previewLocalFilePath = cachedPath;
+                }
+
+                StatusSummary = string.Empty;
+                await LaunchLocalMediaPathAsync(cachedPath, fileName);
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusSummary = Loc.Format("FileHubErrorFmt", ex.Message);
+        }
+        finally
+        {
+            IsLoading = false;
+            Interlocked.Exchange(ref _isOpeningMedia, 0);
+        }
+    }
+
+    private async Task LaunchLocalMediaPathAsync(string localPath, string title)
+    {
+        if (OpenLocalFileCallback is not null)
+        {
+            await OpenLocalFileCallback.Invoke(localPath);
+            return;
+        }
+
+        if (FilePreviewService.IsVideoFile(title, null) || FilePreviewService.IsVideoFile(localPath, null))
+        {
+            var settings = _settingsService?.Current;
+            var result = await Task.Run(() => VideoPlayerLauncher.TryLaunchVideo(
+                localPath,
+                settings?.PreferredVideoPlayer,
+                settings?.CustomVideoPlayerCommand,
+                out var launchError)
+                ? (Ok: true, Error: (string?)null)
+                : (Ok: false, Error: launchError));
+            if (!result.Ok)
+            {
+                StatusSummary = Loc.Format("VideoPlayerLaunchErrorFmt", result.Error ?? "unknown");
+            }
+
+            return;
+        }
+
+        await Task.Run(() => VideoPlayerLauncher.TryLaunchSystemDefault(localPath));
     }
 
     private void RebuildFilterOptions()

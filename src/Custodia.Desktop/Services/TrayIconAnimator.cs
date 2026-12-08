@@ -27,12 +27,14 @@ public sealed class TrayIconAnimator : IDisposable
     private int _frameIndex;
     private bool _disposed;
 
+    private const int FrameCount = 8;
+
     public TrayIconAnimator(TrayIcon trayIcon)
     {
         _trayIcon = trayIcon;
         _timer = new DispatcherTimer
         {
-            Interval = TimeSpan.FromMilliseconds(360)
+            Interval = TimeSpan.FromMilliseconds(160)
         };
         _timer.Tick += OnTick;
         InitializeBaseFrames();
@@ -122,9 +124,9 @@ public sealed class TrayIconAnimator : IDisposable
     {
         try
         {
-            var frames = new WindowIcon[4];
+            var frames = new WindowIcon[FrameCount];
 
-            for (var i = 0; i < 4; i++)
+            for (var i = 0; i < FrameCount; i++)
             {
                 frames[i] = RenderStateFrame(state, i);
             }
@@ -142,71 +144,77 @@ public sealed class TrayIconAnimator : IDisposable
         using var rtb = new RenderTargetBitmap(new PixelSize(64, 64), new Vector(96, 96));
         using (var ctx = rtb.CreateDrawingContext(clear: true))
         {
-            // Pulse radius strongly so active states visibly grow and contract on 22px Linux top bars.
-            var pulseScale = step switch
-            {
-                0 => 0.56,
-                1 => 0.78,
-                2 => 1.00,
-                _ => 0.78
-            };
-
             const double center = 32.0;
-            var centerPt = new Point(center, center);
-            var radius = 29.0 * pulseScale;
+            const double strokeWidth = 5.5;
 
-            var badgeColor = state switch
-            {
-                TrayVisualState.Uploading => Color.Parse("#2563EB"),
-                TrayVisualState.Downloading => Color.Parse("#16A34A"),
-                TrayVisualState.Deleting => Color.Parse("#DC2626"),
-                TrayVisualState.Error => step % 2 == 0 ? Color.Parse("#DC2626") : Color.Parse("#F59E0B"),
-                _ => Color.Parse("#0284C7")
-            };
+            var primaryColor = Color.Parse("#E2E2E9");
+            var blueColor = Color.Parse("#A8C7FA");
+            var greenColor = Color.Parse("#6DD58C");
+            var errorColor = Color.Parse("#F28B82");
+            var warnColor = Color.Parse("#F5C26B");
 
-            ctx.DrawEllipse(new SolidColorBrush(Color.Parse("#090D16")), null, centerPt, radius + 2.2, radius + 2.2);
-            ctx.DrawEllipse(new SolidColorBrush(badgeColor), new Pen(Brushes.White, 2.0 * pulseScale), centerPt, radius, radius);
-
-            var pen = new Pen(Brushes.White, Math.Max(4.2, 7.2 * pulseScale), lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
-            var unit = 12.0 * pulseScale;
+            var primaryPen = new Pen(new SolidColorBrush(primaryColor), strokeWidth, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+            var progress = step / (double)FrameCount;
 
             switch (state)
             {
                 case TrayVisualState.Uploading:
                 {
-                    var dy = (1.5 - step * 1.1) * pulseScale;
-                    ctx.DrawLine(pen, new Point(center, center + unit + dy), new Point(center, center - unit + dy));
-                    ctx.DrawLine(pen, new Point(center - unit * 0.72, center - unit * 0.22 + dy), new Point(center, center - unit + dy));
-                    ctx.DrawLine(pen, new Point(center + unit * 0.72, center - unit * 0.22 + dy), new Point(center, center - unit + dy));
+                    var arrowPen = new Pen(new SolidColorBrush(blueColor), strokeWidth, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+                    // Steady horizontal base bar matching GNOME symbolic tray style.
+                    ctx.DrawLine(primaryPen, new Point(15, 51), new Point(49, 51));
+                    ctx.DrawLine(primaryPen, new Point(15, 44), new Point(15, 51));
+                    ctx.DrawLine(primaryPen, new Point(49, 44), new Point(49, 51));
+
+                    var travel = Math.Sin(progress * Math.PI * 2.0) * 4.0;
+                    var topY = 14.0 - travel;
+                    var botY = 39.0 - travel;
+                    ctx.DrawLine(arrowPen, new Point(center, botY), new Point(center, topY));
+                    ctx.DrawLine(arrowPen, new Point(21, topY + 11), new Point(center, topY));
+                    ctx.DrawLine(arrowPen, new Point(43, topY + 11), new Point(center, topY));
                     break;
                 }
                 case TrayVisualState.Downloading:
                 {
-                    var dy = (-1.5 + step * 1.1) * pulseScale;
-                    ctx.DrawLine(pen, new Point(center, center - unit + dy), new Point(center, center + unit + dy));
-                    ctx.DrawLine(pen, new Point(center - unit * 0.72, center + unit * 0.22 + dy), new Point(center, center + unit + dy));
-                    ctx.DrawLine(pen, new Point(center + unit * 0.72, center + unit * 0.22 + dy), new Point(center, center + unit + dy));
+                    var arrowPen = new Pen(new SolidColorBrush(greenColor), strokeWidth, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+                    ctx.DrawLine(primaryPen, new Point(15, 51), new Point(49, 51));
+                    ctx.DrawLine(primaryPen, new Point(15, 44), new Point(15, 51));
+                    ctx.DrawLine(primaryPen, new Point(49, 44), new Point(49, 51));
+
+                    var travel = Math.Sin(progress * Math.PI * 2.0) * 4.0;
+                    var topY = 14.0 + travel;
+                    var botY = 39.0 + travel;
+                    ctx.DrawLine(arrowPen, new Point(center, topY), new Point(center, botY));
+                    ctx.DrawLine(arrowPen, new Point(21, botY - 11), new Point(center, botY));
+                    ctx.DrawLine(arrowPen, new Point(43, botY - 11), new Point(center, botY));
                     break;
                 }
                 case TrayVisualState.Deleting:
                 {
-                    var cross = unit * 0.78;
-                    ctx.DrawLine(pen, new Point(center - cross, center - cross), new Point(center + cross, center + cross));
-                    ctx.DrawLine(pen, new Point(center + cross, center - cross), new Point(center - cross, center + cross));
+                    var tint = step % 2 == 0 ? errorColor : primaryColor;
+                    var crossPen = new Pen(new SolidColorBrush(tint), strokeWidth, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+                    ctx.DrawLine(crossPen, new Point(19, 19), new Point(45, 45));
+                    ctx.DrawLine(crossPen, new Point(45, 19), new Point(19, 45));
                     break;
                 }
                 case TrayVisualState.Error:
                 {
-                    ctx.DrawLine(pen, new Point(center, center - unit * 0.92), new Point(center, center + unit * 0.22));
-                    ctx.DrawEllipse(Brushes.White, null, new Point(center, center + unit * 0.78), Math.Max(2.2, 3.4 * pulseScale), Math.Max(2.2, 3.4 * pulseScale));
+                    var tint = (step / 2) % 2 == 0 ? errorColor : warnColor;
+                    var alertPen = new Pen(new SolidColorBrush(tint), strokeWidth, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+                    var ringPen = new Pen(new SolidColorBrush(primaryColor), 4.2, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+                    ctx.DrawEllipse(null, ringPen, new Point(center, center), 22.0, 22.0);
+                    ctx.DrawLine(alertPen, new Point(center, 20), new Point(center, 34));
+                    ctx.DrawEllipse(new SolidColorBrush(tint), null, new Point(center, 43), 3.0, 3.0);
                     break;
                 }
                 default:
                 {
-                    var arcRadius = unit * 0.95;
-                    var startAngle = step * (Math.PI / 2.0);
-                    DrawSyncArc(ctx, pen, center, arcRadius, startAngle);
-                    DrawSyncArc(ctx, pen, center, arcRadius, startAngle + Math.PI);
+                    // Clean two-tone arcs rotating smoothly counterclockwise without opaque backdrop distortion.
+                    var accentPen = new Pen(new SolidColorBrush(blueColor), strokeWidth, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+                    const double arcRadius = 20.5;
+                    var startAngle = -step * (Math.PI / 4.0);
+                    DrawSyncArc(ctx, accentPen, center, arcRadius, startAngle);
+                    DrawSyncArc(ctx, primaryPen, center, arcRadius, startAngle + Math.PI);
                     break;
                 }
             }

@@ -1,0 +1,189 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:TundraDrive.Desktop.ViewModels"
+             x:Class="TundraDrive.Desktop.Views.PhoneLinkView"
+             x:DataType="vm:PhoneLinkViewModel">
+
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                VerticalScrollBarVisibility="Auto"
+                AllowAutoHide="False">
+    <StackPanel Margin="28,24,28,32"
+                Spacing="20"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Top">
+
+      <!-- Compact header with single primary action -->
+      <Grid MinHeight="48" ColumnDefinitions="*,Auto" ColumnSpacing="14">
+        <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+          <TextBlock Classes="m3-page-title" Text="{Binding Loc.PhoneLinkTitle}" />
+          <TextBlock Classes="m3-subtitle" Text="{Binding Loc.PhoneLinkSubtitle}" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+
+        <Button Grid.Column="1"
+                Classes="m3-filled m3-compact"
+                VerticalAlignment="Center"
+                Content="{Binding Loc.PhoneLinkPairDeviceButton}"
+                Command="{Binding OpenPairingSettingsCommand}" />
+      </Grid>
+
+      <!-- Connection status and bridge transparency card -->
+      <Border Classes="m3-grouped-list">
+        <StackPanel>
+          <Border Classes="m3-grouped-row">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock FontSize="14"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource M3OnSurface}"
+                         Text="{Binding ConnectionStatusText}"
+                         TextWrapping="Wrap" />
+              <TextBlock Classes="m3-meta"
+                         FontSize="12.5"
+                         Text="{Binding PcIdentityText}" />
+            </StackPanel>
+          </Border>
+
+          <Border Classes="m3-divider" />
+
+          <Border Classes="m3-grouped-row">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center">
+                <TextBlock FontSize="13.5"
+                           FontWeight="Medium"
+                           Foreground="{DynamicResource M3OnSurface}"
+                           Text="{Binding Loc.PhoneLinkRelayTitle}" />
+                <TextBlock Classes="m3-meta"
+                           FontSize="12"
+                           Text="{Binding Loc.PhoneLinkRelayDesc}"
+                           TextWrapping="Wrap" />
+              </StackPanel>
+
+              <Button Grid.Column="1"
+                      Classes="m3-outlined m3-compact"
+                      VerticalAlignment="Center"
+                      Content="{Binding Loc.PhoneLinkRelayLinkButton}"
+                      Command="{Binding OpenRelayInfoCommand}" />
+            </Grid>
+          </Border>
+        </StackPanel>
+      </Border>
+
+      <!-- Connected mobile devices list -->
+      <StackPanel Spacing="8">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="4,0,0,0">
+          <TextBlock Grid.Column="0"
+                     Classes="m3-group-label"
+                     VerticalAlignment="Center"
+                     Text="{Binding Loc.PairedDevicesTitle}" />
+          <Button Grid.Column="1"
+                  Classes="m3-danger-outlined m3-compact"
+                  IsVisible="{Binding HasMultiplePairedDevices}"
+                  Content="{Binding Loc.RevokeAllDevicesButton}"
+                  Command="{Binding RevokeAllDevicesCommand}" />
+        </Grid>
+
+        <Border Classes="m3-grouped-list">
+          <StackPanel>
+            <Border Classes="m3-grouped-row" IsVisible="{Binding !HasPairedDevices}">
+              <TextBlock Classes="m3-meta" Text="{Binding Loc.NoPairedDevicesHint}" TextWrapping="Wrap" />
+            </Border>
+
+            <ItemsControl ItemsSource="{Binding PairedDevices}" IsVisible="{Binding HasPairedDevices}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:PhoneDeviceCardItemViewModel">
+                  <StackPanel>
+                    <Border Classes="m3-grouped-row">
+                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                        <Border Grid.Column="0"
+                                Width="40" Height="40"
+                                CornerRadius="12"
+                                Background="{DynamicResource M3SurfaceContainerHigh}"
+                                VerticalAlignment="Center">
+                          <Grid>
+                            <Image Width="22" Height="22"
+                                   IsVisible="{Binding !IsTablet}"
+                                   Source="{DynamicResource TundraPhoneDeviceDrawing}"
+                                   Stretch="Uniform" />
+                            <Image Width="22" Height="22"
+                                   IsVisible="{Binding IsTablet}"
+                                   Source="{DynamicResource TundraTabletDeviceDrawing}"
+                                   Stretch="Uniform" />
+                          </Grid>
+                        </Border>
+
+                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                          <TextBlock FontSize="14"
+                                     FontWeight="SemiBold"
+                                     Foreground="{DynamicResource M3OnSurface}"
+                                     Text="{Binding DeviceName}" />
+                          <TextBlock Classes="m3-meta" FontSize="12" Text="{Binding DeviceMetaLine}" />
+                          <TextBlock Classes="m3-meta"
+                                     FontSize="11.5"
+                                     IsVisible="{Binding HasLastSeen}"
+                                     Text="{Binding LastSeenText}" />
+                        </StackPanel>
+
+                        <Button Grid.Column="2"
+                                Classes="m3-danger-outlined m3-compact"
+                                VerticalAlignment="Center"
+                                Content="{Binding RevokeLabel}"
+                                Command="{Binding RevokeCommand}" />
+                      </Grid>
+                    </Border>
+                    <Border Classes="m3-divider" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
+      <!-- Overview of data visible on mobile (clickable & live-updated) -->
+      <StackPanel Spacing="8">
+        <TextBlock Classes="m3-group-label" Margin="4,0,0,0" Text="{Binding Loc.PhoneLinkOverviewTitle}" />
+
+        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
+          <Button Grid.Column="0"
+                  Classes="m3-card-tile"
+                  Command="{Binding OpenAccountsSectionCommand}">
+            <StackPanel Spacing="4">
+              <TextBlock Classes="m3-meta" FontSize="11.5" Text="{Binding Loc.NavAccounts}" />
+              <TextBlock FontSize="13.5"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource M3OnSurface}"
+                         Text="{Binding AccountEmailSummary}"
+                         TextTrimming="CharacterEllipsis" />
+              <TextBlock Classes="m3-meta" FontSize="11.5" Text="{Binding AccountQuotaSummary}" TextWrapping="Wrap" />
+            </StackPanel>
+          </Button>
+
+          <Button Grid.Column="1"
+                  Classes="m3-card-tile"
+                  Command="{Binding OpenSyncFoldersSectionCommand}">
+            <StackPanel Spacing="4">
+              <TextBlock Classes="m3-meta" FontSize="11.5" Text="{Binding Loc.NavSyncFolders}" />
+              <TextBlock FontSize="13.5"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource M3OnSurface}"
+                         Text="{Binding FoldersCountSummary}" />
+              <TextBlock Classes="m3-meta" FontSize="11.5" Text="{Binding FoldersLiveStateSummary}" TextWrapping="Wrap" />
+            </StackPanel>
+          </Button>
+
+          <Button Grid.Column="2"
+                  Classes="m3-card-tile"
+                  Command="{Binding OpenTransfersSectionCommand}">
+            <StackPanel Spacing="4">
+              <TextBlock Classes="m3-meta" FontSize="11.5" Text="{Binding Loc.NavTransferQueue}" />
+              <TextBlock FontSize="13.5"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource M3OnSurface}"
+                         Text="{Binding TransfersCountSummary}" />
+              <TextBlock Classes="m3-meta" FontSize="11.5" Text="{Binding TransfersDetailSummary}" TextWrapping="Wrap" />
+            </StackPanel>
+          </Button>
+        </Grid>
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

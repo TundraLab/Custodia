@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Google.Apis.Auth.OAuth2;
+using Google.Apis.Auth.OAuth2.Responses;
 using Google.Apis.Download;
 using Google.Apis.Drive.v3;
 using Google.Apis.Json;
@@ -76,6 +77,18 @@ public sealed class GoogleDriveClient : IGoogleDriveClient, IResumableDriveClien
             cts.CancelAfter(TimeSpan.FromSeconds(6));
             return await GetAccountInfoAsync(cts.Token);
         }
+        catch (TokenResponseException ex)
+        {
+            _logger.LogWarning(ex, "Stored OAuth2 token expired or was revoked for '{UserKey}'.", key);
+            await ClearActiveServiceAsync(key, cancellationToken);
+            return null;
+        }
+        catch (Google.GoogleApiException ex) when (ex.HttpStatusCode == HttpStatusCode.Unauthorized)
+        {
+            _logger.LogWarning(ex, "Stored OAuth2 session unauthorized for '{UserKey}'.", key);
+            await ClearActiveServiceAsync(key, cancellationToken);
+            return null;
+        }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
             _logger.LogWarning(ex, "Remote account metadata unavailable during startup restore for '{UserKey}'; using local session.", key);
@@ -87,6 +100,24 @@ public sealed class GoogleDriveClient : IGoogleDriveClient, IResumableDriveClien
                 IsConnected = true,
                 ConnectedAtUtc = DateTimeOffset.UtcNow
             };
+        }
+    }
+
+    private async Task ClearActiveServiceAsync(string targetKey, CancellationToken cancellationToken)
+    {
+        await _serviceGate.WaitAsync(cancellationToken);
+        try
+        {
+            if (string.Equals(targetKey, _activeAccountKey, StringComparison.Ordinal))
+            {
+                _driveService?.Dispose();
+                _driveService = null;
+                _activeCredential = null;
+            }
+        }
+        finally
+        {
+            _serviceGate.Release();
         }
     }
 
@@ -203,6 +234,94 @@ public sealed class GoogleDriveClient : IGoogleDriveClient, IResumableDriveClien
         CancellationToken cancellationToken = default) =>
         ListFilesByQueryAsync("sharedWithMe = true and trashed = false", maxResults, cancellationToken);
 
+    public async Task<string?> GetChangesStartPageTokenAsync(CancellationToken cancellationToken = default)
+    {
+        var service = EnsureService();
+        var request = service.Changes.GetStartPageToken();
+        request.SupportsAllDrives = true;
+        var response = await request.ExecuteAsync(cancellationToken);
+        return response?.StartPageTokenValue;
+    }
+
+    public async Task<DriveChangesPage> ListChangesAsync(
+        string pageToken,
+        int pageSize = 200,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(pageToken))
+        {
+            throw new ArgumentException("Changes page token is required.", nameof(pageToken));
+        }
+
+        var service = EnsureService();
+        var request = service.Changes.List(pageToken);
+        request.PageSize = Math.Clamp(pageSize, 10, 1000);
+        request.Spaces = "drive";
+        request.IncludeItemsFromAllDrives = true;
+        request.SupportsAllDrives = true;
+        request.IncludeRemoved = true;
+        request.Fields = $"nextPageToken, newStartPageToken, changes(fileId, removed, driveId, file({FileFields}))";
+
+        var response = await request.ExecuteAsync(cancellationToken);
+        var entries = new List<DriveChangeEntry>();
+        if (response.Changes is not null)
+        {
+            foreach (var change in response.Changes)
+            {
+                var fileId = change.FileId ?? change.File?.Id ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(fileId))
+                {
+                    continue;
+                }
+
+                entries.Add(new DriveChangeEntry(
+                    FileId: fileId,
+                    Removed: change.Removed == true || change.File?.Trashed == true,
+                    File: change.File is null ? null : MapNode(change.File),
+                    DriveId: change.DriveId));
+            }
+        }
+
+        return new DriveChangesPage(entries, response.NextPageToken, response.NewStartPageToken);
+    }
+
+    public async Task<IReadOnlyList<SharedDriveInfo>> ListSharedDrivesAsync(CancellationToken cancellationToken = default)
+    {
+        var service = EnsureService();
+        var results = new List<SharedDriveInfo>();
+        string? pageToken = null;
+
+        do
+        {
+            var request = service.Drives.List();
+            request.PageSize = 100;
+            request.Fields = "nextPageToken, drives(id, name, createdTime)";
+            request.PageToken = pageToken;
+
+            var response = await request.ExecuteAsync(cancellationToken);
+            if (response.Drives is not null)
+            {
+                foreach (var drive in response.Drives)
+                {
+                    if (string.IsNullOrWhiteSpace(drive.Id) || string.IsNullOrWhiteSpace(drive.Name))
+                    {
+                        continue;
+                    }
+
+                    results.Add(new SharedDriveInfo(
+                        drive.Id,
+                        drive.Name,
+                        drive.CreatedTimeDateTimeOffset));
+                }
+            }
+
+            pageToken = response.NextPageToken;
+        }
+        while (!string.IsNullOrEmpty(pageToken));
+
+        return results;
+    }
+
     public async Task<byte[]?> DownloadThumbnailAsync(
         string remoteFileId,
         string? thumbnailLink,
@@ -239,7 +358,7 @@ public sealed class GoogleDriveClient : IGoogleDriveClient, IResumableDriveClien
     {
         var service = EnsureService();
         var request = service.Files.Get(remoteFileId);
-        request.Fields = "id, webViewLink";
+        request.Fields = "id, mimeType, webViewLink";
         request.SupportsAllDrives = true;
 
         var file = await request.ExecuteAsync(cancellationToken);
@@ -248,7 +367,10 @@ public sealed class GoogleDriveClient : IGoogleDriveClient, IResumableDriveClien
             return file.WebViewLink;
         }
 
-        return $"https://drive.google.com/file/d/{Uri.EscapeDataString(remoteFileId)}/view";
+        var escapedId = Uri.EscapeDataString(remoteFileId);
+        return string.Equals(file?.MimeType, MimeTypeHelper.GoogleFolderMimeType, StringComparison.OrdinalIgnoreCase)
+            ? $"https://drive.google.com/drive/folders/{escapedId}"
+            : $"https://drive.google.com/file/d/{escapedId}/view";
     }
 
     public async Task<IReadOnlyList<DrivePermissionEntry>> ListPermissionsAsync(
@@ -820,7 +942,7 @@ public sealed class GoogleDriveClient : IGoogleDriveClient, IResumableDriveClien
     private static string BuildDeterministicTempPath(string remoteFileId, string destinationLocalPath)
     {
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{remoteFileId}|{destinationLocalPath}")))[..12].ToLowerInvariant();
-        return $"{destinationLocalPath}.tundratmp.{hash}";
+        return $"{destinationLocalPath}.custodiatmp.{hash}";
     }
 
     private static async Task<string> InitiateResumableUploadSessionAsync(
@@ -1020,7 +1142,7 @@ public sealed class GoogleDriveClient : IGoogleDriveClient, IResumableDriveClien
             Directory.CreateDirectory(parentDir);
         }
 
-        var tempPath = $"{destinationLocalPath}.tundratmp.{Guid.NewGuid():N}";
+        var tempPath = $"{destinationLocalPath}.custodiatmp.{Guid.NewGuid():N}";
         try
         {
             var request = service.Files.Get(remoteFileId);
@@ -1070,7 +1192,7 @@ public sealed class GoogleDriveClient : IGoogleDriveClient, IResumableDriveClien
             Directory.CreateDirectory(parentDir);
         }
 
-        var tempPath = $"{destinationLocalPath}.tundratmp.{Guid.NewGuid():N}";
+        var tempPath = $"{destinationLocalPath}.custodiatmp.{Guid.NewGuid():N}";
         try
         {
             var request = service.Files.Export(remoteFileId, exportMimeType);
@@ -1209,6 +1331,174 @@ public sealed class GoogleDriveClient : IGoogleDriveClient, IResumableDriveClien
         var updated = await request.ExecuteAsync(cancellationToken);
         _logger.LogInformation("Updated/moved remote Google Drive file '{RemoteFileId}'.", remoteFileId);
         return MapNode(updated);
+    }
+
+    public async Task<IReadOnlyList<DriveRevisionInfo>> ListFileRevisionsAsync(
+        string remoteFileId,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(remoteFileId))
+        {
+            return [];
+        }
+
+        var service = EnsureService();
+        var results = new List<DriveRevisionInfo>();
+        string? pageToken = null;
+
+        do
+        {
+            var request = service.Revisions.List(remoteFileId);
+            request.PageSize = 100;
+            request.Fields = "nextPageToken, revisions(id, modifiedTime, size, mimeType, originalFilename, keepForever, lastModifyingUser(displayName, emailAddress))";
+            request.PageToken = pageToken;
+
+            var response = await request.ExecuteAsync(cancellationToken);
+            if (response.Revisions is not null)
+            {
+                foreach (var rev in response.Revisions)
+                {
+                    if (string.IsNullOrWhiteSpace(rev.Id))
+                    {
+                        continue;
+                    }
+
+                    results.Add(new DriveRevisionInfo(
+                        Id: rev.Id,
+                        ModifiedTimeUtc: rev.ModifiedTimeDateTimeOffset ?? DateTimeOffset.UtcNow,
+                        SizeBytes: rev.Size ?? 0,
+                        MimeType: rev.MimeType ?? "application/octet-stream",
+                        OriginalFilename: rev.OriginalFilename,
+                        LastModifyingUserName: rev.LastModifyingUser?.DisplayName,
+                        LastModifyingUserEmail: rev.LastModifyingUser?.EmailAddress,
+                        KeepForever: rev.KeepForever ?? false));
+                }
+            }
+
+            pageToken = response.NextPageToken;
+        }
+        while (!string.IsNullOrEmpty(pageToken));
+
+        var ordered = results
+            .OrderByDescending(r => r.ModifiedTimeUtc)
+            .ToList();
+
+        if (ordered.Count > 0)
+        {
+            ordered[0] = ordered[0] with { IsCurrent = true };
+        }
+
+        return ordered;
+    }
+
+    public async Task DownloadRevisionAsync(
+        string remoteFileId,
+        string revisionId,
+        string destinationLocalPath,
+        Action<long>? onBytesTransferred = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(remoteFileId))
+        {
+            throw new ArgumentException("Remote file ID is required.", nameof(remoteFileId));
+        }
+
+        if (string.IsNullOrWhiteSpace(revisionId))
+        {
+            throw new ArgumentException("Revision ID is required.", nameof(revisionId));
+        }
+
+        var service = EnsureService();
+        var parentDir = Path.GetDirectoryName(destinationLocalPath);
+        if (!string.IsNullOrWhiteSpace(parentDir))
+        {
+            Directory.CreateDirectory(parentDir);
+        }
+
+        var tempPath = $"{destinationLocalPath}.custodiatmp.{Guid.NewGuid():N}";
+        try
+        {
+            var request = service.Revisions.Get(remoteFileId, revisionId);
+            request.MediaDownloader.ChunkSize = DownloadChunkSizeBytes;
+            request.MediaDownloader.ProgressChanged += progress =>
+            {
+                if (progress.BytesDownloaded > 0)
+                {
+                    onBytesTransferred?.Invoke(progress.BytesDownloaded);
+                }
+            };
+
+            await using (var outStream = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                var result = await request.DownloadAsync(outStream, cancellationToken);
+                if (result.Status == DownloadStatus.Failed)
+                {
+                    throw result.Exception ?? new IOException($"Download failed for revision '{revisionId}'.");
+                }
+            }
+
+            File.Move(tempPath, destinationLocalPath, overwrite: true);
+        }
+        catch
+        {
+            if (File.Exists(tempPath))
+            {
+                try { File.Delete(tempPath); } catch { }
+            }
+
+            throw;
+        }
+    }
+
+    public async Task<RemoteDriveNode> RestoreRevisionAsync(
+        string remoteFileId,
+        string revisionId,
+        string? mimeType = null,
+        CancellationToken cancellationToken = default)
+    {
+        var service = EnsureService();
+        var tempPath = Path.Combine(
+            Path.GetTempPath(),
+            $"custodia-rev-{Guid.NewGuid():N}.custodiatmp.bin");
+
+        try
+        {
+            await DownloadRevisionAsync(remoteFileId, revisionId, tempPath, null, cancellationToken);
+            var existing = await GetFileMetadataAsync(remoteFileId, cancellationToken);
+            var effectiveMime = !string.IsNullOrWhiteSpace(mimeType)
+                ? mimeType
+                : !string.IsNullOrWhiteSpace(existing?.MimeType)
+                    ? existing.MimeType
+                    : "application/octet-stream";
+
+            var metadata = new DriveFile();
+            await using var uploadStream = new FileStream(tempPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            var updateRequest = service.Files.Update(metadata, remoteFileId, uploadStream, effectiveMime);
+            updateRequest.Fields = FileFields;
+            updateRequest.SupportsAllDrives = true;
+            updateRequest.ChunkSize = ResolveUploadChunkSize(new FileInfo(tempPath).Length);
+
+            var progress = await updateRequest.UploadAsync(cancellationToken);
+            if (progress.Status == UploadStatus.Failed)
+            {
+                throw progress.Exception ?? new IOException($"Failed to restore revision '{revisionId}'.");
+            }
+
+            var updated = updateRequest.ResponseBody is not null
+                ? MapNode(updateRequest.ResponseBody)
+                : await GetFileMetadataAsync(remoteFileId, cancellationToken)
+                    ?? throw new IOException("Restored revision did not return updated file metadata.");
+
+            _logger.LogInformation("Restored Google Drive revision '{RevisionId}' for file '{RemoteFileId}'.", revisionId, remoteFileId);
+            return updated;
+        }
+        finally
+        {
+            if (File.Exists(tempPath))
+            {
+                try { File.Delete(tempPath); } catch { }
+            }
+        }
     }
 
     private async Task InitializeDriveServiceAsync(UserCredential credential, string accountKey, CancellationToken cancellationToken)

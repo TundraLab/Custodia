@@ -54,6 +54,15 @@ public sealed class HeadlessUiAndFeatureTests
         var transferQueueVm = new TransferQueueViewModel(syncProxy, loc);
         var activityLogsVm = new ActivityLogsViewModel(repoProxy, loc);
         var settingsVm = new SettingsViewModel(settingsService, apiServer, autostart, loc, notifications, authManager, syncProxy, memoryCleaner);
+        Assert.Equal(0, settingsVm.SelectedNotificationModeIndex);
+        settingsVm.SelectedNotificationModeIndex = 1; // Mute sound only
+        Assert.True(settingsVm.NotificationsEnabled);
+        Assert.False(settingsVm.NotificationSoundEnabled);
+        settingsVm.SelectedNotificationModeIndex = 2; // Mute all
+        Assert.False(settingsVm.NotificationsEnabled);
+        settingsVm.SelectedNotificationModeIndex = 0; // Active with sound
+        Assert.True(settingsVm.NotificationsEnabled);
+        Assert.True(settingsVm.NotificationSoundEnabled);
         var aboutVm = new AboutViewModel(loc, null, settingsService, repoProxy);
 
         var mainVm = new MainWindowViewModel(
@@ -263,10 +272,14 @@ public sealed class HeadlessUiAndFeatureTests
         vm.SelectApiTabCommand.Execute(null);
         Assert.True(vm.IsApiTab);
 
-        Assert.Equal(6, vm.AccentOptions.Count);
+        Assert.Equal(7, vm.AccentOptions.Count);
         vm.SelectedAccentIndex = 5;
         await vm.SaveSettingsCommand.ExecuteAsync(null);
         Assert.Equal(ThemeAccentService.CyanAccentId, settingsService.Current.UiAccent);
+
+        vm.SelectedAccentIndex = 6;
+        await vm.SaveSettingsCommand.ExecuteAsync(null);
+        Assert.Equal(ThemeAccentService.SystemAccentId, settingsService.Current.UiAccent);
     }
 
     [AvaloniaFact]

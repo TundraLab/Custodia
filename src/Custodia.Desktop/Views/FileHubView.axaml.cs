@@ -18,6 +18,9 @@ public partial class FileHubView : UserControl
     public FileHubView()
     {
         InitializeComponent();
+        AddHandler(DragDrop.DragEnterEvent, OnFilesDragEnter);
+        AddHandler(DragDrop.DragOverEvent, OnFilesDragOver);
+        AddHandler(DragDrop.DragLeaveEvent, OnFilesDragLeave);
         AddHandler(DragDrop.DropEvent, OnFilesDropped);
         ListFilesListBox.AddHandler(PointerPressedEvent, OnFileListPointerPressed, RoutingStrategies.Tunnel);
         GridFoldersListBox.AddHandler(PointerPressedEvent, OnFileListPointerPressed, RoutingStrategies.Tunnel);
@@ -344,6 +347,55 @@ public partial class FileHubView : UserControl
         }
     }
 
+    private void OnFilesDragEnter(object? sender, DragEventArgs e)
+    {
+        if (DataContext is not FileHubViewModel vm || vm.IsTrashView)
+        {
+            e.DragEffects = DragDropEffects.None;
+            return;
+        }
+
+        if (CanAcceptDroppedFiles(e.DataTransfer))
+        {
+            vm.IsDragOverActive = true;
+            e.DragEffects = DragDropEffects.Copy;
+            e.Handled = true;
+        }
+        else
+        {
+            e.DragEffects = DragDropEffects.None;
+        }
+    }
+
+    private void OnFilesDragOver(object? sender, DragEventArgs e)
+    {
+        if (DataContext is not FileHubViewModel vm || vm.IsTrashView)
+        {
+            e.DragEffects = DragDropEffects.None;
+            return;
+        }
+
+        if (CanAcceptDroppedFiles(e.DataTransfer))
+        {
+            vm.IsDragOverActive = true;
+            e.DragEffects = DragDropEffects.Copy;
+            e.Handled = true;
+        }
+        else
+        {
+            vm.IsDragOverActive = false;
+            e.DragEffects = DragDropEffects.None;
+        }
+    }
+
+    private void OnFilesDragLeave(object? sender, DragEventArgs e)
+    {
+        if (DataContext is FileHubViewModel vm)
+        {
+            vm.IsDragOverActive = false;
+        }
+    }
+
     private async void OnFilesDropped(object? sender, DragEventArgs e)
     {
         if (DataContext is not FileHubViewModel vm)
@@ -351,22 +403,101 @@ public partial class FileHubView : UserControl
             return;
         }
 
-        var files = e.DataTransfer.TryGetFiles();
-        if (files is null)
+        vm.IsDragOverActive = false;
+        if (vm.IsTrashView)
         {
             return;
         }
 
-        var localPaths = files
-            .Select(f => f.TryGetLocalPath())
-            .Where(p => !string.IsNullOrWhiteSpace(p))
-            .Cast<string>()
-            .ToList();
-
+        var localPaths = ExtractDroppedLocalPaths(e.DataTransfer);
         if (localPaths.Count > 0)
         {
+            e.Handled = true;
             await vm.UploadDroppedFilesAsync(localPaths);
         }
+    }
+
+    private static bool CanAcceptDroppedFiles(IDataTransfer data)
+    {
+        if (data.Formats.Contains(DataFormat.File))
+        {
+            return true;
+        }
+
+        if (data.TryGetFiles() is { } files && files.Length > 0)
+        {
+            return true;
+        }
+
+        var text = data.TryGetText();
+        return !string.IsNullOrWhiteSpace(text) && text.Contains("file://", StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static List<string> ExtractDroppedLocalPaths(IDataTransfer data)
+    {
+        var results = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+
+        var files = data.TryGetFiles();
+        if (files is not null)
+        {
+            foreach (var item in files)
+            {
+                var path = item.TryGetLocalPath() ?? item.Path?.LocalPath;
+                if (!string.IsNullOrWhiteSpace(path) && seen.Add(path))
+                {
+                    results.Add(path);
+                }
+            }
+        }
+
+        if (results.Count == 0)
+        {
+            foreach (var path in ExtractDroppedLocalPathsFromText(data.TryGetText()))
+            {
+                if (seen.Add(path))
+                {
+                    results.Add(path);
+                }
+            }
+        }
+
+        return results;
+    }
+
+    internal static List<string> ExtractDroppedLocalPathsFromText(string? rawText)
+    {
+        var results = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        if (string.IsNullOrWhiteSpace(rawText))
+        {
+            return results;
+        }
+
+        foreach (var rawLine in rawText.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (rawLine.StartsWith('#'))
+            {
+                continue;
+            }
+
+            string? candidate = null;
+            if (Uri.TryCreate(rawLine, UriKind.Absolute, out var uri) && uri.IsFile)
+            {
+                candidate = uri.LocalPath;
+            }
+            else if (Path.IsPathRooted(rawLine) && (File.Exists(rawLine) || Directory.Exists(rawLine)))
+            {
+                candidate = rawLine;
+            }
+
+            if (!string.IsNullOrWhiteSpace(candidate) && (File.Exists(candidate) || Directory.Exists(candidate)) && seen.Add(candidate))
+            {
+                results.Add(candidate);
+            }
+        }
+
+        return results;
     }
 
     private async void OnViewKeyDown(object? sender, KeyEventArgs e)

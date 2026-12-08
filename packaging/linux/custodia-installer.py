@@ -74,9 +74,10 @@ SVG_HERO_BACKDROP = (
     '<path fill="none" stroke="#A8C7FA" stroke-opacity="0.13" stroke-width="5" stroke-linejoin="round" d="M260 56L420 132V286L260 464L100 286V132Z"/>'
     '<path fill="none" stroke="#A8C7FA" stroke-opacity="0.11" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M234 247A43 43 0 1 1 286 247L304 342H216Z"/>'
     '</g>'
-    '<g transform="translate(-70,410)">'
-    '<path fill="#A8C7FA" fill-opacity="0.04" d="M220 55L55 220L220 385L257 348L128 220L257 92Z"/>'
-    '<path fill="#A8C7FA" fill-opacity="0.065" d="M385 150L308 73L161 220L308 367L385 290L348 253L308 293L235 220L308 147L348 187Z"/>'
+    '<g transform="translate(-40,420) scale(1.6)">'
+    '<path fill="#A8C7FA" fill-opacity="0.045" d="M195 21 L235 61 L201 96 L172 67 L99 67 L67 99 L67 157 L99 189 L172 189 L201 160 L235 195 L195 235 L76 235 L18 177 L18 79 L76 21 Z"/>'
+    '<path fill="#A8C7FA" fill-opacity="0.075" d="M157 105 L218 105 L238 128 L218 151 L157 151 L137 128 Z"/>'
+    '<rect x="102" y="116" width="23" height="23" rx="4" transform="rotate(45 113.5 127.5)" fill="#A8C7FA" fill-opacity="0.045"/>'
     '</g>'
     '</svg>'
 )
@@ -143,9 +144,9 @@ SVG_CHEVRON_UP = (
 
 SVG_BRAND_FALLBACK = (
     '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 256 256">'
-    '<rect width="256" height="256" rx="56" fill="#0B1933"/>'
-    '<path fill="#A8C7FA" d="M128 38 L200 162 L176 144 L128 76 L80 144 L56 162 Z"/>'
-    '<path fill="#7FCFFF" d="M128 118 L216 212 L184 198 L128 148 L72 198 L40 212 Z"/>'
+    '<path fill="#E2E2E9" d="M195 21 L235 61 L201 96 L172 67 L99 67 L67 99 L67 157 L99 189 L172 189 L201 160 L235 195 L195 235 L76 235 L18 177 L18 79 L76 21 Z"/>'
+    '<path fill="#A8C7FA" d="M157 105 L218 105 L238 128 L218 151 L157 151 L137 128 Z"/>'
+    '<rect x="102" y="116" width="23" height="23" rx="4" transform="rotate(45 113.5 127.5)" fill="#E2E2E9"/>'
     '</svg>'
 )
 
@@ -799,7 +800,7 @@ def _resolve_app_icon_path() -> Path | None:
     candidates.extend([
         here.parent.parent / "custodia-installer.png",
         here.parent.parent.parent / "custodia-installer.png",
-        here.parents[2] / "src" / "Custodia.Desktop" / "Assets" / "custodia-icon.png"
+        here.parents[2] / "src" / "Custodia.Desktop" / "Assets" / "logo_c.png"
         if len(here.parents) > 2 else here,
     ])
     for candidate in candidates:
@@ -2748,6 +2749,11 @@ def run_gtk3() -> bool:
             if icon_path is not None:
                 try:
                     self.win.set_icon_from_file(str(icon_path))
+                except Exception:
+                    pass
+            else:
+                try:
+                    self.win.set_icon(_svg_to_pixbuf(SVG_BRAND_FALLBACK, 256, 256))
                 except Exception:
                     pass
             self.win.get_style_context().add_class("installer-root")

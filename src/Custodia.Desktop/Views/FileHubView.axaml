@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:services="using:TundraDrive.Desktop.Services"
              xmlns:vm="using:TundraDrive.Desktop.ViewModels"
              x:Name="FileHubRoot"
              x:Class="TundraDrive.Desktop.Views.FileHubView"
@@ -7,6 +8,7 @@
              DragDrop.AllowDrop="True">
 
   <!-- File hub workspace -->
+  <Grid Background="Transparent" DragDrop.AllowDrop="True">
   <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Margin="24" RowSpacing="12">
     <!-- Clean header with compact quota pill and primary creation/upload actions -->
     <Grid Grid.Row="0" MinHeight="48" ColumnDefinitions="*,Auto" ColumnSpacing="14">
@@ -441,7 +443,7 @@
           </Grid>
 
           <!-- Shareable public link section -->
-          <Border Classes="m3-card-inset" Padding="12,10">
+          <Border Classes="m3-card-inset" Padding="12,10" IsVisible="{Binding CanManageSharePermissions}">
             <StackPanel Spacing="8">
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                 <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
@@ -484,8 +486,23 @@
             </StackPanel>
           </Border>
 
+          <!-- View-only link row when user cannot manage permissions -->
+          <Border Classes="m3-card-inset" Padding="12,10" IsVisible="{Binding !CanManageSharePermissions}">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <TextBox Grid.Column="0"
+                       IsReadOnly="True"
+                       FontFamily="monospace"
+                       FontSize="11.5"
+                       Text="{Binding ShareLinkUrl}" />
+              <Button Grid.Column="1"
+                      Classes="m3-outlined m3-compact"
+                      Content="{Binding Loc.ShareCopyLinkButton}"
+                      Command="{Binding CopyShareLinkCommand}" />
+            </Grid>
+          </Border>
+
           <!-- Invite user by email -->
-          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsVisible="{Binding CanManageSharePermissions}">
             <TextBox Grid.Column="0"
                      Watermark="{Binding Loc.ShareInviteEmailPlaceholder}"
                      Text="{Binding ShareInviteEmail}" />
@@ -508,42 +525,44 @@
                      TextWrapping="Wrap" />
 
           <!-- Existing permissions list -->
-          <StackPanel Spacing="6">
+          <StackPanel Spacing="6" IsVisible="{Binding CanManageSharePermissions}">
             <TextBlock Classes="m3-group-label" Text="{Binding Loc.SharePermissionsListTitle}" />
-            <ItemsControl ItemsSource="{Binding SharePermissions}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:SharePermissionItemViewModel">
-                  <Border Margin="0,0,0,4"
-                          Padding="10,7"
-                          CornerRadius="10"
-                          Background="{DynamicResource M3SurfaceContainer}">
-                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                      <TextBlock Grid.Column="0"
-                                 FontSize="12"
-                                 Foreground="{DynamicResource M3OnSurface}"
-                                 VerticalAlignment="Center"
-                                 Text="{Binding DisplayTitle}"
-                                 TextTrimming="CharacterEllipsis" />
-                      <Border Grid.Column="1"
-                              CornerRadius="10"
-                              Padding="8,2"
-                              Background="{DynamicResource M3SecondaryContainer}"
-                              VerticalAlignment="Center">
-                        <TextBlock FontSize="11"
-                                   FontWeight="SemiBold"
-                                   Foreground="{DynamicResource M3OnSecondaryContainer}"
-                                   Text="{Binding RoleDisplay}" />
-                      </Border>
-                      <Button Grid.Column="2"
-                              Classes="m3-danger-outlined m3-compact"
-                              IsVisible="{Binding CanRevoke}"
-                              Content="{Binding RevokeLabel}"
-                              Command="{Binding RevokeCommand}" />
-                    </Grid>
-                  </Border>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
+            <ScrollViewer MaxHeight="180" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+              <ItemsControl ItemsSource="{Binding SharePermissions}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SharePermissionItemViewModel">
+                    <Border Margin="0,0,0,4"
+                            Padding="10,7"
+                            CornerRadius="10"
+                            Background="{DynamicResource M3SurfaceContainer}">
+                      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                        <TextBlock Grid.Column="0"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource M3OnSurface}"
+                                   VerticalAlignment="Center"
+                                   Text="{Binding DisplayTitle}"
+                                   TextTrimming="CharacterEllipsis" />
+                        <Border Grid.Column="1"
+                                CornerRadius="10"
+                                Padding="8,2"
+                                Background="{DynamicResource M3SecondaryContainer}"
+                                VerticalAlignment="Center">
+                          <TextBlock FontSize="11"
+                                     FontWeight="SemiBold"
+                                     Foreground="{DynamicResource M3OnSecondaryContainer}"
+                                     Text="{Binding RoleDisplay}" />
+                        </Border>
+                        <Button Grid.Column="2"
+                                Classes="m3-danger-outlined m3-compact"
+                                IsVisible="{Binding CanRevoke}"
+                                Content="{Binding RevokeLabel}"
+                                Command="{Binding RevokeCommand}" />
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
           </StackPanel>
         </StackPanel>
       </Border>
@@ -605,6 +624,9 @@
                   <MenuItem Header="{Binding Loc.SaveAsButton}"
                             IsVisible="{Binding CanDownloadSelected}"
                             Command="{Binding DownloadSelectedAsCommand}" />
+                  <MenuItem Header="{Binding Loc.VersionHistoryButton}"
+                            IsVisible="{Binding CanViewVersionHistory}"
+                            Command="{Binding OpenVersionHistoryCommand}" />
                   <MenuItem Header="{Binding Loc.OpenInDriveButton}"
                             IsVisible="{Binding CanOpenSelectedInDrive}"
                             Command="{Binding OpenSelectedInDriveCommand}" />
@@ -729,6 +751,9 @@
             <MenuItem Header="{Binding Loc.SaveAsButton}"
                       IsVisible="{Binding CanDownloadSelected}"
                       Command="{Binding DownloadSelectedAsCommand}" />
+            <MenuItem Header="{Binding Loc.VersionHistoryButton}"
+                      IsVisible="{Binding CanViewVersionHistory}"
+                      Command="{Binding OpenVersionHistoryCommand}" />
             <MenuItem Header="{Binding Loc.ShareButton}"
                       IsVisible="{Binding CanShareSelected}"
                       Command="{Binding OpenShareCommand}">
@@ -939,7 +964,7 @@
 
                         <CheckBox Grid.Column="3"
                                   Classes="m3-grid-check"
-                                  Classes.m3-check-visible="{Binding #FileHubRoot.((vm:FileHubViewModel)DataContext).HasMultipleSelected, FallbackValue=False}"
+                                  Classes.m3-check-visible="{Binding $parent[UserControl].((vm:FileHubViewModel)DataContext).HasMultipleSelected, FallbackValue=False}"
                                   VerticalAlignment="Center"
                                   MinWidth="0" MinHeight="0" Padding="0"
                                   IsChecked="{Binding IsSelected, Mode=OneWay}"
@@ -1002,7 +1027,7 @@
                           </Border>
 
                           <CheckBox Classes="m3-grid-check"
-                                    Classes.m3-check-visible="{Binding #FileHubRoot.((vm:FileHubViewModel)DataContext).HasMultipleSelected, FallbackValue=False}"
+                                    Classes.m3-check-visible="{Binding $parent[UserControl].((vm:FileHubViewModel)DataContext).HasMultipleSelected, FallbackValue=False}"
                                     HorizontalAlignment="Left"
                                     VerticalAlignment="Top"
                                     Margin="2"
@@ -1081,8 +1106,8 @@
                     ToolTip.Tip="{Binding FavoriteSelectedLabel}"
                     Command="{Binding ToggleFavoriteSelectedCommand}">
               <PathIcon Width="14" Height="14"
-                        Foreground="{Binding SelectedItem.FavoriteIconBrush, FallbackValue={DynamicResource M3OnSurfaceVariant}}"
-                        Data="{Binding SelectedItem.FavoriteIconData, FallbackValue={StaticResource TundraStarOutlineGeometry}}" />
+                        Foreground="{Binding SelectedItemFavoriteIconBrush}"
+                        Data="{Binding SelectedItemFavoriteIconData}" />
             </Button>
 
             <Button Grid.Column="2"
@@ -1104,6 +1129,9 @@
                   <MenuItem Header="{Binding Loc.SaveAsButton}"
                             IsVisible="{Binding CanDownloadSelected}"
                             Command="{Binding DownloadSelectedAsCommand}" />
+                  <MenuItem Header="{Binding Loc.VersionHistoryButton}"
+                            IsVisible="{Binding CanViewVersionHistory}"
+                            Command="{Binding OpenVersionHistoryCommand}" />
                   <MenuItem Header="{Binding Loc.OpenInDriveButton}"
                             IsVisible="{Binding CanOpenSelectedInDrive}"
                             Command="{Binding OpenSelectedInDriveCommand}" />
@@ -1193,6 +1221,25 @@
                     IsVisible="{Binding IsVideoPreview}"
                     Command="{Binding PlayVideoCommand}" />
 
+            <Grid ColumnDefinitions="Auto,*"
+                  ColumnSpacing="8"
+                  IsVisible="{Binding IsVideoPreview}">
+              <TextBlock Grid.Column="0"
+                         VerticalAlignment="Center"
+                         Classes="m3-meta"
+                         Text="{Binding Loc.VideoPlayerShortLabel}" />
+              <ComboBox Grid.Column="1"
+                        HorizontalAlignment="Stretch"
+                        ItemsSource="{Binding VideoPlayerOptions}"
+                        SelectedIndex="{Binding SelectedVideoPlayerIndex}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="services:VideoPlayerOption">
+                    <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </Grid>
+
             <Grid ColumnDefinitions="Auto,*,Auto"
                   ColumnSpacing="8"
                   IsVisible="{Binding IsPdfPreview}">
@@ -1254,5 +1301,155 @@
                 Command="{Binding NextPageCommand}" />
       </StackPanel>
     </Grid>
+  </Grid>
+
+    <!-- Version History Modal -->
+    <Border IsVisible="{Binding IsVersionHistoryOpen}"
+            Background="{DynamicResource M3ModalScrim}"
+            Padding="24"
+            ZIndex="55">
+      <Border Classes="m3-dialog m3-pop-in"
+              MaxWidth="620"
+              MaxHeight="560"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              Padding="22">
+        <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="14">
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <StackPanel Grid.Column="0" Spacing="3">
+              <TextBlock FontSize="17"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource M3OnSurface}"
+                         Text="{Binding Loc.VersionHistoryTitle}" />
+              <TextBlock Classes="m3-meta"
+                         FontSize="12.5"
+                         Text="{Binding VersionHistoryTitle}"
+                         TextTrimming="CharacterEllipsis" />
+              <TextBlock Classes="m3-meta"
+                         FontSize="12"
+                         TextWrapping="Wrap"
+                         Text="{Binding Loc.VersionHistorySubtitle}" />
+            </StackPanel>
+            <Button Grid.Column="1"
+                    Classes="m3-text m3-icon"
+                    VerticalAlignment="Top"
+                    Command="{Binding CloseVersionHistoryCommand}">
+              <PathIcon Width="12" Height="12"
+                        Foreground="{DynamicResource M3OnSurfaceVariant}"
+                        Data="{StaticResource TundraCloseGeometry}" />
+            </Button>
+          </Grid>
+
+          <StackPanel Grid.Row="1" Spacing="6">
+            <ProgressBar Height="3"
+                         IsIndeterminate="True"
+                         IsVisible="{Binding IsVersionHistoryBusy}" />
+            <TextBlock Classes="m3-meta"
+                       FontSize="12"
+                       Foreground="{DynamicResource M3Primary}"
+                       TextWrapping="Wrap"
+                       IsVisible="{Binding VersionHistoryStatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       Text="{Binding VersionHistoryStatusMessage}" />
+          </StackPanel>
+
+          <ScrollViewer Grid.Row="2"
+                        VerticalScrollBarVisibility="Auto"
+                        HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl ItemsSource="{Binding VersionHistoryItems}"
+                          IsVisible="{Binding HasVersionHistoryItems}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:FileRevisionEntryViewModel">
+                  <Border Classes="m3-card-inset"
+                          Margin="0,0,0,8"
+                          Padding="14,10">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                      <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <TextBlock FontSize="13"
+                                     FontWeight="SemiBold"
+                                     Foreground="{DynamicResource M3OnSurface}"
+                                     Text="{Binding DateDisplay}" />
+                          <Border CornerRadius="8"
+                                  Padding="8,2"
+                                  Background="{DynamicResource M3PrimaryContainer}"
+                                  IsVisible="{Binding IsCurrent}">
+                            <TextBlock FontSize="11"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource M3OnPrimaryContainer}"
+                                       Text="{Binding CurrentBadgeText}" />
+                          </Border>
+                        </StackPanel>
+                        <TextBlock Classes="m3-meta" FontSize="12" Text="{Binding SizeDisplay}" />
+                        <TextBlock Classes="m3-meta"
+                                   FontSize="11.5"
+                                   IsVisible="{Binding AuthorDisplay, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                   Text="{Binding AuthorDisplay}"
+                                   TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+
+                      <StackPanel Grid.Column="1"
+                                  Orientation="Horizontal"
+                                  Spacing="8"
+                                  VerticalAlignment="Center">
+                        <Button Classes="m3-outlined m3-compact"
+                                Content="{Binding DownloadButtonText}"
+                                Command="{Binding DownloadCommand}" />
+                        <Button Classes="m3-tonal m3-compact"
+                                IsVisible="{Binding CanRestore}"
+                                Content="{Binding RestoreButtonText}"
+                                Command="{Binding RestoreCommand}" />
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+
+          <Grid Grid.Row="3" HorizontalAlignment="Right">
+            <Button Classes="m3-filled m3-compact"
+                    Content="{Binding Loc.CloseButton}"
+                    Command="{Binding CloseVersionHistoryCommand}" />
+          </Grid>
+        </Grid>
+      </Border>
+    </Border>
+
+    <!-- Drag-and-drop upload visual overlay -->
+    <Border IsVisible="{Binding IsDragOverActive}"
+            IsHitTestVisible="False"
+            Margin="16"
+            CornerRadius="20"
+            Background="{DynamicResource M3ModalScrim}"
+            BorderBrush="{DynamicResource M3Primary}"
+            BorderThickness="2"
+            ZIndex="40">
+      <Border Classes="m3-card-elevated"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              Padding="28,22">
+        <StackPanel Spacing="10" HorizontalAlignment="Center">
+          <Border Width="48"
+                  Height="48"
+                  CornerRadius="24"
+                  Background="{DynamicResource M3SecondaryContainer}"
+                  HorizontalAlignment="Center">
+            <PathIcon Width="24"
+                      Height="24"
+                      Foreground="{DynamicResource M3Primary}"
+                      Data="{StaticResource TundraUploadGeometry}" />
+          </Border>
+          <TextBlock FontSize="15"
+                     FontWeight="SemiBold"
+                     Foreground="{DynamicResource M3OnSurface}"
+                     HorizontalAlignment="Center"
+                     Text="{Binding Loc.FileHubDropFilesOverlayTitle}" />
+          <TextBlock Classes="m3-meta"
+                     FontSize="12.5"
+                     HorizontalAlignment="Center"
+                     Text="{Binding Loc.FileHubDropFilesOverlaySubtitle}" />
+        </StackPanel>
+      </Border>
+    </Border>
   </Grid>
 </UserControl>

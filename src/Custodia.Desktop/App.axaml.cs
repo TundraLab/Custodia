@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
@@ -8,8 +9,11 @@ using Avalonia.Platform.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using TundraDrive.Api;
 using TundraDrive.Core.Configuration;
+using TundraDrive.Core.Integration;
+using TundraDrive.Core.Remote;
 using TundraDrive.Core.Sync;
 using TundraDrive.Core.Updates;
+using TundraDrive.Core.VirtualDrive;
 using TundraDrive.Desktop.Localization;
 using TundraDrive.Desktop.Services;
 using TundraDrive.Desktop.ViewModels;
@@ -21,6 +25,7 @@ public partial class App : Application
 {
     public IServiceProvider? Services { get; set; }
     public SingleInstanceGuard? SingleInstance { get; set; }
+    public FileManagerActionRequest? PendingShellAction { get; set; }
 
     private TrayIcon? _trayIcon;
     private TrayIconAnimator? _trayIconAnimator;
@@ -28,6 +33,7 @@ public partial class App : Application
     private EventHandler? _traySummaryChangedHandler;
     private bool _isExplicitExit;
     private int _trayRecoveryInProgress;
+    private int _shutdownRequested;
     private readonly CancellationTokenSource _appLifetimeCts = new();
 
     public override void Initialize()
@@ -171,6 +177,20 @@ public partial class App : Application
                 return folders.FirstOrDefault()?.TryGetLocalPath() ?? folders.FirstOrDefault()?.Path.LocalPath;
             };
 
+            static void ClearAppImageEnv(System.Diagnostics.ProcessStartInfo psi)
+            {
+                if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("APPIMAGE")) ||
+                    !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("APPDIR")))
+                {
+                    psi.Environment.Remove("LD_LIBRARY_PATH");
+                    psi.Environment.Remove("LD_PRELOAD");
+                    psi.Environment.Remove("APPDIR");
+                    psi.Environment.Remove("GIO_EXTRA_MODULES");
+                    psi.Environment.Remove("GTK_PATH");
+                    psi.Environment.Remove("QT_PLUGIN_PATH");
+                }
+            }
+
             static bool TryLaunchWithXdgOpen(string target)
             {
                 if (!OperatingSystem.IsLinux() || string.IsNullOrWhiteSpace(target))
@@ -178,21 +198,33 @@ public partial class App : Application
                     return false;
                 }
 
-                try
+                foreach (var tool in new[] { ("gio", "open"), ("xdg-open", (string?)null) })
                 {
-                    var psi = new System.Diagnostics.ProcessStartInfo("xdg-open")
+                    try
                     {
-                        UseShellExecute = false,
-                        CreateNoWindow = true
-                    };
-                    psi.ArgumentList.Add(target);
-                    using var proc = System.Diagnostics.Process.Start(psi);
-                    return proc is not null;
+                        var psi = new System.Diagnostics.ProcessStartInfo(tool.Item1)
+                        {
+                            UseShellExecute = false,
+                            CreateNoWindow = true
+                        };
+                        ClearAppImageEnv(psi);
+                        if (!string.IsNullOrEmpty(tool.Item2))
+                        {
+                            psi.ArgumentList.Add(tool.Item2);
+                        }
+                        psi.ArgumentList.Add(target);
+                        using var proc = System.Diagnostics.Process.Start(psi);
+                        if (proc is not null)
+                        {
+                            return true;
+                        }
+                    }
+                    catch
+                    {
+                    }
                 }
-                catch
-                {
-                    return false;
-                }
+
+                return false;
             }
 
             mainVm.FileHubVm.OpenLocalFileCallback = async localPath =>
@@ -202,7 +234,36 @@ public partial class App : Application
                     return;
                 }
 
-                if (TryLaunchWithXdgOpen(localPath))
+                if (FilePreviewService.IsVideoFile(localPath, null))
+                {
+                    var currentSettings = settingsService.Current;
+                    var launchResult = await Task.Run(() => VideoPlayerLauncher.TryLaunchVideo(
+                        localPath,
+                        currentSettings.PreferredVideoPlayer,
+                        currentSettings.CustomVideoPlayerCommand,
+                        out var launchError)
+                        ? (Launched: true, Error: (string?)null)
+                        : (Launched: false, Error: launchError));
+
+                    if (!launchResult.Launched)
+                    {
+                        mainVm.FileHubVm.StatusSummary = mainVm.Loc.Format(
+                            "VideoPlayerLaunchErrorFmt",
+                            launchResult.Error ?? "unknown");
+                    }
+
+                    return;
+                }
+
+                if (OperatingSystem.IsLinux())
+                {
+                    var launched = await Task.Run(() => VideoPlayerLauncher.TryLaunchSystemDefault(localPath));
+                    if (launched)
+                    {
+                        return;
+                    }
+                }
+                else if (TryLaunchWithXdgOpen(localPath))
                 {
                     return;
                 }
@@ -229,14 +290,53 @@ public partial class App : Application
             Task OpenExternalUriAsync(Uri uri) =>
                 TryLaunchWithXdgOpen(uri.AbsoluteUri)
                     ? Task.CompletedTask
-                    : mainWindow.Launcher.LaunchUriAsync(uri);
+                    : Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => mainWindow.Launcher.LaunchUriAsync(uri));
             mainVm.OpenExternalUriCallback = OpenExternalUriAsync;
             mainVm.AccountsVm.OpenExternalUriCallback = OpenExternalUriAsync;
             mainVm.FileHubVm.OpenExternalUriCallback = OpenExternalUriAsync;
             mainVm.SyncFoldersVm.OpenExternalUriCallback = OpenExternalUriAsync;
             mainVm.SyncFoldersVm.RemoteBrowser.OpenExternalUriCallback = OpenExternalUriAsync;
+            IVirtualDriveService? virtualDriveServiceForShutdown = null;
+
+            void ForceCleanupAndExit()
+            {
+                try
+                {
+                    if (virtualDriveServiceForShutdown is IDisposable disposableVirtualDrive)
+                    {
+                        disposableVirtualDrive.Dispose();
+                    }
+                }
+                catch
+                {
+                }
+
+                try
+                {
+                    SingleInstance?.Dispose();
+                }
+                catch
+                {
+                }
+
+                Environment.Exit(0);
+            }
+
             void RequestCleanShutdown()
             {
+                var alreadyRequested = Interlocked.Exchange(ref _shutdownRequested, 1) != 0;
+                if (alreadyRequested)
+                {
+                    _ = Task.Run(ForceCleanupAndExit);
+                    return;
+                }
+
+                _ = Task.Run(async () =>
+                {
+                    await Task.Delay(4000);
+                    ForceCleanupAndExit();
+                });
+
                 Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                 {
                     _isExplicitExit = true;
@@ -259,21 +359,40 @@ public partial class App : Application
                 return installerWindow.ShowDialog(mainWindow);
             };
 
-            async Task CopyTextAsync(string text)
+            async Task CopyTextResilientAsync(string text)
             {
-                if (mainWindow.Clipboard is not null && !string.IsNullOrEmpty(text))
+                if (string.IsNullOrEmpty(text))
                 {
-                    await mainWindow.Clipboard.SetTextAsync(text);
+                    return;
+                }
+
+                try
+                {
+                    await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(async () =>
+                    {
+                        if (mainWindow.Clipboard is not null)
+                        {
+                            await mainWindow.Clipboard.SetTextAsync(text);
+                        }
+                    });
+                }
+                catch
+                {
+                }
+
+                if (OperatingSystem.IsLinux())
+                {
+                    await TryCopyViaLinuxClipboardToolAsync(text);
                 }
             }
 
-            mainVm.AccountsVm.CopyTextCallback = CopyTextAsync;
-            mainVm.FileHubVm.CopyTextCallback = CopyTextAsync;
-            mainVm.SyncFoldersVm.RemoteBrowser.CopyTextCallback = CopyTextAsync;
-            mainVm.TransferQueueVm.CopyTextCallback = CopyTextAsync;
-            mainVm.ActivityLogsVm.CopyTextCallback = CopyTextAsync;
-            mainVm.AboutVm.CopyTextCallback = CopyTextAsync;
-            mainVm.SettingsVm.CopyTextCallback = CopyTextAsync;
+            mainVm.AccountsVm.CopyTextCallback = CopyTextResilientAsync;
+            mainVm.FileHubVm.CopyTextCallback = CopyTextResilientAsync;
+            mainVm.SyncFoldersVm.RemoteBrowser.CopyTextCallback = CopyTextResilientAsync;
+            mainVm.TransferQueueVm.CopyTextCallback = CopyTextResilientAsync;
+            mainVm.ActivityLogsVm.CopyTextCallback = CopyTextResilientAsync;
+            mainVm.AboutVm.CopyTextCallback = CopyTextResilientAsync;
+            mainVm.SettingsVm.CopyTextCallback = CopyTextResilientAsync;
 
             async Task OpenLocalFolderAsync(string path)
             {
@@ -366,6 +485,22 @@ public partial class App : Application
                 SingleInstance.ShutdownRequested += (_, _) => RequestCleanShutdown();
             }
 
+            var virtualDriveService = Services.GetRequiredService<IVirtualDriveService>();
+            virtualDriveServiceForShutdown = virtualDriveService;
+            var remoteControlService = Services.GetRequiredService<IRemoteControlService>();
+            var fileManagerIntegration = Services.GetRequiredService<IFileManagerIntegrationService>();
+            var fileManagerActionHandler = Services.GetRequiredService<FileManagerActionHandler>();
+            var fileManagerIpcServer = Services.GetRequiredService<FileManagerIpcServer>();
+            fileManagerActionHandler.OpenExternalUriCallback = OpenExternalUriAsync;
+            fileManagerActionHandler.CopyTextCallback = CopyTextResilientAsync;
+            fileManagerActionHandler.ShowWindowCallback = tab => ShowOrRestoreWindow(mainWindow, mainVm, tab);
+            fileManagerActionHandler.FocusPathInAppCallback = path => mainVm.FocusPathInApp(path);
+            fileManagerActionHandler.OpenAccountSettingsCallback = () =>
+            {
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => mainVm.OpenAccountSettingsCommand.Execute(null));
+                ShowOrRestoreWindow(mainWindow, mainVm, 4);
+            };
+
             desktop.MainWindow = mainWindow;
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
             desktop.Exit += async (_, _) =>
@@ -376,8 +511,19 @@ public partial class App : Application
                 sigIntRegistration?.Dispose();
                 DisposeCurrentTrayIcon(mainVm);
                 SingleInstance?.Dispose();
+                fileManagerIpcServer.Dispose();
+                Services.GetRequiredService<FileManagerStatusResolver>().Dispose();
+                if (fileManagerIntegration is IDisposable disposableFmIntegration)
+                {
+                    disposableFmIntegration.Dispose();
+                }
+                if (virtualDriveService is IDisposable disposableVirtualDrive)
+                {
+                    disposableVirtualDrive.Dispose();
+                }
                 memoryCleaner.Dispose();
                 Services.GetRequiredService<FilePreviewService>().Dispose();
+                remoteControlService.Dispose();
                 var apiServer = Services.GetRequiredService<IEmbeddedApiServer>();
                 await apiServer.StopAsync();
                 mainVm.Dispose();
@@ -393,10 +539,131 @@ public partial class App : Application
             };
 
             memoryCleaner.Start();
-            _ = mainVm.InitializeAsync();
+            fileManagerIpcServer.Start(fileManagerActionHandler.ExecuteAsync);
+            _ = InitializeApplicationAndShellAsync(
+                mainVm,
+                virtualDriveService,
+                remoteControlService,
+                fileManagerIntegration,
+                fileManagerActionHandler,
+                _appLifetimeCts.Token);
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private async Task InitializeApplicationAndShellAsync(
+        MainWindowViewModel mainVm,
+        IVirtualDriveService virtualDriveService,
+        IRemoteControlService remoteControlService,
+        IFileManagerIntegrationService fileManagerIntegration,
+        FileManagerActionHandler fileManagerActionHandler,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await mainVm.InitializeAsync();
+        }
+        catch
+        {
+        }
+
+        try
+        {
+            await remoteControlService.StartOrRefreshAsync(cancellationToken);
+        }
+        catch
+        {
+        }
+
+        try
+        {
+            await virtualDriveService.StartOrRefreshAsync(cancellationToken);
+        }
+        catch
+        {
+        }
+
+        try
+        {
+            await fileManagerIntegration.ApplyIntegrationAsync(cancellationToken);
+        }
+        catch
+        {
+        }
+
+        var pendingAction = PendingShellAction;
+        PendingShellAction = null;
+        if (pendingAction is not null && !cancellationToken.IsCancellationRequested)
+        {
+            try
+            {
+                await fileManagerActionHandler.ExecuteAsync(pendingAction, cancellationToken);
+            }
+            catch
+            {
+            }
+        }
+    }
+
+    private static async Task TryCopyViaLinuxClipboardToolAsync(string text)
+    {
+        var waylandDisplay = Environment.GetEnvironmentVariable("WAYLAND_DISPLAY");
+        if (!string.IsNullOrWhiteSpace(waylandDisplay))
+        {
+            if (await TryPipeClipboardToolAsync("wl-copy", text))
+            {
+                return;
+            }
+        }
+
+        var xDisplay = Environment.GetEnvironmentVariable("DISPLAY");
+        if (!string.IsNullOrWhiteSpace(xDisplay))
+        {
+            if (await TryPipeClipboardToolAsync("xsel", text, "--clipboard", "--input"))
+            {
+                return;
+            }
+
+            await TryPipeClipboardToolAsync("xclip", text, "-selection", "clipboard");
+        }
+    }
+
+    private static async Task<bool> TryPipeClipboardToolAsync(
+        string executable,
+        string text,
+        params string[] arguments)
+    {
+        try
+        {
+            var psi = new ProcessStartInfo(executable)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardInput = true
+            };
+            foreach (var arg in arguments)
+            {
+                psi.ArgumentList.Add(arg);
+            }
+
+            using var proc = Process.Start(psi);
+            if (proc is null)
+            {
+                return false;
+            }
+
+            await proc.StandardInput.WriteAsync(text);
+            proc.StandardInput.Close();
+
+            using var waitCts = new CancellationTokenSource(800);
+            await proc.WaitForExitAsync(waitCts.Token);
+            return proc.ExitCode == 0;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     internal static bool IsRecoverableTrayDbusException(Exception? ex)
@@ -545,7 +812,8 @@ public partial class App : Application
                 mainVm.SelectedNavigationIndex = navigateToTab.Value;
             }
 
-            if (!mainWindow.IsVisible)
+            var wasHidden = !mainWindow.IsVisible;
+            if (wasHidden)
             {
                 mainWindow.Show();
             }
@@ -555,7 +823,16 @@ public partial class App : Application
                 mainWindow.WindowState = WindowState.Normal;
             }
 
-            mainWindow.Activate();
+            if (OperatingSystem.IsLinux() && !mainWindow.Topmost)
+            {
+                mainWindow.Topmost = true;
+                mainWindow.Activate();
+                mainWindow.Topmost = false;
+            }
+            else
+            {
+                mainWindow.Activate();
+            }
         });
     }
 
@@ -599,6 +876,25 @@ public partial class App : Application
             }
         };
 
+        var notifAllItem = new NativeMenuItem(mainVm.Loc.Text("TrayNotifAll"));
+        notifAllItem.Click += async (_, _) => await mainVm.SetNotificationModeFromTrayAsync(true, true);
+
+        var notifMuteSoundItem = new NativeMenuItem(mainVm.Loc.Text("TrayNotifMuteSound"));
+        notifMuteSoundItem.Click += async (_, _) => await mainVm.SetNotificationModeFromTrayAsync(true, false);
+
+        var notifMuteAllItem = new NativeMenuItem(mainVm.Loc.Text("TrayNotifMuteAll"));
+        notifMuteAllItem.Click += async (_, _) => await mainVm.SetNotificationModeFromTrayAsync(false, false);
+
+        var notificationsMenu = new NativeMenu();
+        notificationsMenu.Items.Add(notifAllItem);
+        notificationsMenu.Items.Add(notifMuteSoundItem);
+        notificationsMenu.Items.Add(notifMuteAllItem);
+
+        var notificationsRootItem = new NativeMenuItem(mainVm.Loc.Text("TrayNotificationsMenu"))
+        {
+            Menu = notificationsMenu
+        };
+
         var settingsItem = new NativeMenuItem(mainVm.Loc.Text("TraySettings"));
         settingsItem.Click += (_, _) => ShowWindow(4);
 
@@ -620,6 +916,7 @@ public partial class App : Application
         menu.Items.Add(syncItem);
         menu.Items.Add(pauseResumeItem);
         menu.Items.Add(openDownloadsItem);
+        menu.Items.Add(notificationsRootItem);
         menu.Items.Add(new NativeMenuItemSeparator());
         menu.Items.Add(settingsItem);
         menu.Items.Add(exitItem);
@@ -672,6 +969,11 @@ public partial class App : Application
                 ? mainVm.Loc.Text("TrayPauseAll")
                 : mainVm.Loc.Text("TrayResumeAll"));
             SetHeaderIfChanged(openDownloadsItem, mainVm.Loc.Text("TrayOpenDownloads"));
+            var (notifEnabled, soundEnabled) = mainVm.GetNotificationMode();
+            SetHeaderIfChanged(notificationsRootItem, mainVm.Loc.Text("TrayNotificationsMenu"));
+            SetHeaderIfChanged(notifAllItem, (notifEnabled && soundEnabled ? "✓ " : string.Empty) + mainVm.Loc.Text("TrayNotifAll"));
+            SetHeaderIfChanged(notifMuteSoundItem, (notifEnabled && !soundEnabled ? "✓ " : string.Empty) + mainVm.Loc.Text("TrayNotifMuteSound"));
+            SetHeaderIfChanged(notifMuteAllItem, (!notifEnabled ? "✓ " : string.Empty) + mainVm.Loc.Text("TrayNotifMuteAll"));
             SetHeaderIfChanged(settingsItem, mainVm.Loc.Text("TraySettings"));
             SetHeaderIfChanged(exitItem, mainVm.Loc.Text("TrayExit"));
             _trayIconAnimator?.SetState(mainVm.GetTrayVisualState());

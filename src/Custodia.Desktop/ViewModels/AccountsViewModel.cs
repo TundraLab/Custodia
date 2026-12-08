@@ -192,6 +192,29 @@ public sealed partial class AccountsViewModel : ViewModelBase
         }
     }
 
+    [RelayCommand(AllowConcurrentExecutions = false)]
+    private async Task SwitchToNextAccountAsync()
+    {
+        if (SavedAccounts.Count <= 1 || IsBusy)
+        {
+            return;
+        }
+
+        var currentIndex = -1;
+        for (var i = 0; i < SavedAccounts.Count; i++)
+        {
+            if (string.Equals(SavedAccounts[i].Id, _syncService.CurrentAccount.Id, StringComparison.Ordinal))
+            {
+                currentIndex = i;
+                break;
+            }
+        }
+
+        var nextIndex = currentIndex >= 0 ? (currentIndex + 1) % SavedAccounts.Count : 0;
+        SelectedAccountIndex = nextIndex;
+        await SwitchAccountInternalAsync(SavedAccounts[nextIndex].Id);
+    }
+
     private void RefreshSavedAccountsList()
     {
         _isUpdatingAccountSelection = true;
@@ -403,6 +426,7 @@ public sealed partial class AccountsViewModel : ViewModelBase
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task AddAccountAsync()
     {
+        IsAddAccountPromptVisible = false;
         RefreshCredentialDiagnostics();
         if (!CredentialsFilePresent)
         {
@@ -410,7 +434,7 @@ public sealed partial class AccountsViewModel : ViewModelBase
             return;
         }
 
-        IsAddAccountPromptVisible = !IsAddAccountPromptVisible;
+        await ContinueWithCurrentJsonAsync();
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)]

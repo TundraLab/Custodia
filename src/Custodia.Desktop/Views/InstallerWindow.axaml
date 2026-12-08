@@ -4,7 +4,7 @@
         x:Class="TundraDrive.Desktop.Views.InstallerWindow"
         x:DataType="vm:InstallerViewModel"
         Title="Custódia"
-        Icon="avares://Custodia/Assets/custodia-icon.png"
+        Icon="avares://Custodia/Assets/logo_c.png"
         Width="780"
         Height="580"
         MinWidth="680"

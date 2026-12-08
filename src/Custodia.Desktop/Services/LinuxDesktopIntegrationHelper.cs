@@ -39,8 +39,8 @@ public static class LinuxDesktopIntegrationHelper
 
         try
         {
-            CopyAssetToFileIfMissing("avares://Custodia/Assets/custodia-icon.png", InstalledPngIconPath);
-            CopyAssetToFileIfMissing("avares://Custodia/Assets/custodia-icon.svg", InstalledSvgIconPath);
+            CopyAssetToFileIfChanged("avares://Custodia/Assets/logo_c.png", InstalledPngIconPath);
+            CopyAssetToFileIfChanged("avares://Custodia/Assets/logo_c.svg", InstalledSvgIconPath);
 
             var appsDir = Path.GetDirectoryName(DesktopEntryPath)!;
             var autostartDir = Path.Combine(UserHome, ".config", "autostart");
@@ -117,8 +117,8 @@ public static class LinuxDesktopIntegrationHelper
         try
         {
             var iconsChanged = false;
-            iconsChanged |= CopyAssetToFileIfMissing("avares://Custodia/Assets/custodia-icon.png", InstalledPngIconPath);
-            iconsChanged |= CopyAssetToFileIfMissing("avares://Custodia/Assets/custodia-icon.svg", InstalledSvgIconPath);
+            iconsChanged |= CopyAssetToFileIfChanged("avares://Custodia/Assets/logo_c.png", InstalledPngIconPath);
+            iconsChanged |= CopyAssetToFileIfChanged("avares://Custodia/Assets/logo_c.svg", InstalledSvgIconPath);
 
             var appsDir = Path.GetDirectoryName(DesktopEntryPath);
             if (File.Exists(LegacyDesktopEntryPath))
@@ -339,7 +339,7 @@ public static class LinuxDesktopIntegrationHelper
         }
     }
 
-    private static void RefreshDesktopCachesInBackground(string? appsDir)
+    internal static void RefreshDesktopCachesInBackground(string? appsDir)
     {
         _ = Task.Run(() =>
         {
@@ -362,7 +362,7 @@ public static class LinuxDesktopIntegrationHelper
         });
     }
 
-    private static bool TryRunTool(string executable, params string[] arguments)
+    internal static bool TryRunTool(string executable, params string[] arguments)
     {
         try
         {
@@ -393,11 +393,20 @@ public static class LinuxDesktopIntegrationHelper
         }
     }
 
-    private static bool CopyAssetToFileIfMissing(string avaresUri, string targetPath)
+    private static bool CopyAssetToFileIfChanged(string avaresUri, string targetPath)
     {
-        if (File.Exists(targetPath) && new FileInfo(targetPath).Length > 0)
+        using var src = AssetLoader.Open(new Uri(avaresUri));
+        using var buffer = new MemoryStream();
+        src.CopyTo(buffer);
+        var assetBytes = buffer.ToArray();
+
+        if (File.Exists(targetPath))
         {
-            return false;
+            var existingBytes = File.ReadAllBytes(targetPath);
+            if (existingBytes.AsSpan().SequenceEqual(assetBytes))
+            {
+                return false;
+            }
         }
 
         var dir = Path.GetDirectoryName(targetPath);
@@ -406,13 +415,11 @@ public static class LinuxDesktopIntegrationHelper
             Directory.CreateDirectory(dir);
         }
 
-        using var src = AssetLoader.Open(new Uri(avaresUri));
-        using var dst = File.Create(targetPath);
-        src.CopyTo(dst);
+        File.WriteAllBytes(targetPath, assetBytes);
         return true;
     }
 
-    private static string ResolveExecCommand()
+    internal static string ResolveExecCommand()
     {
         var processPath = Environment.ProcessPath;
         if (!string.IsNullOrWhiteSpace(processPath) &&

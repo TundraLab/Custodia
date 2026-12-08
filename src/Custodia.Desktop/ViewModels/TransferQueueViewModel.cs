@@ -546,7 +546,7 @@ public sealed partial class TransferQueueViewModel : ViewModelBase
         ThemeAccentService.ThemeChanged += (_, _) =>
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {
-                foreach (var item in Items)
+                foreach (var item in Items.ToList())
                 {
                     item.RefreshThemeBrushes();
                 }

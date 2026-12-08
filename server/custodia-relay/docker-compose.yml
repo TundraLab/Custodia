@@ -1,0 +1,20 @@
+services:
+  custodia-relay:
+    build: .
+    container_name: custodia-relay
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=16m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 192m
+    cpus: 0.5
+    ports:
+      - "127.0.0.1:8787:8787"
+    environment:
+      - PORT=8787
+      - MAX_HOSTS=500
+      - MAX_CLIENTS=2000

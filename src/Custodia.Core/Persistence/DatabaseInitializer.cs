@@ -155,6 +155,12 @@ public static class DatabaseInitializer
                 local_mtime_ticks INTEGER NOT NULL DEFAULT 0,
                 updated_at_utc TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS sync_metadata (
+                meta_key TEXT PRIMARY KEY,
+                meta_value TEXT NOT NULL,
+                updated_at_utc TEXT NOT NULL
+            );
             """;
 
         await connection.ExecuteAsync(new CommandDefinition(schemaSql, cancellationToken: cancellationToken));

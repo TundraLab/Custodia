@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using TundraDrive.Api;
 using TundraDrive.Core.Configuration;
 using TundraDrive.Core.Models;
+using TundraDrive.Core.Remote;
 using TundraDrive.Core.Sync;
 using TundraDrive.Core.Updates;
 using TundraDrive.Desktop.Converters;
@@ -26,6 +27,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
     private readonly IAppSettingsService _settingsService;
     private readonly IAutostartManager _autostartManager;
     private readonly IDesktopNotificationService _notificationService;
+    private readonly IRemoteControlService? _remoteControl;
 
     public ILocalizationService Loc { get; }
 
@@ -76,6 +78,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
     };
 
     private bool? _lastKnownOnline;
+    private string? _lastStorageAlertAccountKey;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasAccountAvatar))]
@@ -101,6 +104,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     private bool _legalLifecycleEmailOptIn = true;
 
+    [ObservableProperty]
+    private bool _isPhoneTabVisible;
+
     private bool _updateNotificationSent;
     private CancellationTokenSource? _updateScheduleCts;
 
@@ -119,6 +125,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
     public TransferQueueViewModel TransferQueueVm { get; }
     public ActivityLogsViewModel ActivityLogsVm { get; }
     public SettingsViewModel SettingsVm { get; }
+    public PhoneLinkViewModel? PhoneLinkVm { get; }
     public AboutViewModel AboutVm { get; }
 
     public MainWindowViewModel(
@@ -134,13 +141,16 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         TransferQueueViewModel transferQueueVm,
         ActivityLogsViewModel activityLogsVm,
         SettingsViewModel settingsVm,
-        AboutViewModel aboutVm)
+        AboutViewModel aboutVm,
+        PhoneLinkViewModel? phoneLinkVm = null,
+        IRemoteControlService? remoteControl = null)
     {
         _syncService = syncService;
         _apiServer = apiServer;
         _settingsService = settingsService;
         _autostartManager = autostartManager;
         _notificationService = notificationService;
+        _remoteControl = remoteControl;
         Loc = localization;
 
         AccountsVm = accountsVm;
@@ -149,6 +159,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         TransferQueueVm = transferQueueVm;
         ActivityLogsVm = activityLogsVm;
         SettingsVm = settingsVm;
+        PhoneLinkVm = phoneLinkVm;
         AboutVm = aboutVm;
 
         _currentViewModel = SyncFoldersVm;
@@ -160,12 +171,33 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         _syncService.TransferUpdated += OnTransferUpdated;
         _syncService.ActivityLogged += OnActivityLogged;
         _syncService.ConnectivityChanged += OnConnectivityChanged;
+        _syncService.SyncBatchNotification += OnSyncBatchNotification;
+        _syncService.ConflictResolver = ResolveConflictInteractivelyAsync;
         Loc.LanguageChanged += (_, _) => UpdateAccountSummary(_syncService.CurrentAccount);
         SettingsVm.UiScaleChanged += (_, scale) => UiScalePercent = scale;
+        SettingsVm.OpenPhoneTabCallback = OpenPhoneTab;
+        if (PhoneLinkVm is not null)
+        {
+            PhoneLinkVm.OpenPairingSettingsCallback = OpenRemoteSettings;
+            PhoneLinkVm.OpenAccountsCallback = () =>
+            {
+                SettingsVm.SelectedSettingsTabIndex = 1;
+                SelectedNavigationIndex = 4;
+            };
+            PhoneLinkVm.OpenSyncFoldersCallback = () => SelectedNavigationIndex = 1;
+            PhoneLinkVm.OpenTransfersCallback = () => SelectedNavigationIndex = 2;
+        }
+        if (_remoteControl is not null)
+        {
+            _remoteControl.DevicesChanged += OnRemoteDevicesChanged;
+            _remoteControl.StateChanged += OnRemoteDevicesChanged;
+        }
+        _settingsService.SettingsChanged += OnSettingsChanged;
         UiScalePercent = Math.Clamp(_settingsService.Current.UiScalePercent, 100, 300);
         AboutVm.ReviewLegalTermsCallback = ShowLegalConsentNotice;
 
         UpdateAccountSummary(_syncService.CurrentAccount);
+        RefreshPhoneTabVisibility();
     }
 
     partial void OnIsSidebarCompactChanged(bool value)
@@ -183,6 +215,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
             3 => ActivityLogsVm,
             4 => SettingsVm,
             5 => AboutVm,
+            6 => (ViewModelBase?)PhoneLinkVm ?? SettingsVm,
             _ => SyncFoldersVm
         };
 
@@ -206,7 +239,91 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
                 AboutVm.RefreshLastCheckSummary();
                 AboutVm.RefreshUpdateScheduleSummary();
             }
+            else if (value == 6)
+            {
+                PhoneLinkVm?.Refresh();
+            }
+            else if (value == 6)
+            {
+                PhoneLinkVm?.Refresh();
+            }
         }
+    }
+
+    [RelayCommand]
+    private void OpenPhoneTab()
+    {
+        if (!IsPhoneTabVisible || PhoneLinkVm is null)
+        {
+            OpenRemoteSettings();
+            return;
+        }
+
+        SelectedNavigationIndex = 6;
+    }
+
+    [RelayCommand]
+    private void OpenRemoteSettings()
+    {
+        SettingsVm.SelectedSettingsTabIndex = 3;
+        SelectedNavigationIndex = 4;
+    }
+
+    private void OnRemoteDevicesChanged(object? sender, EventArgs e)
+    {
+        Dispatcher.UIThread.Post(RefreshPhoneTabVisibility);
+    }
+
+    private void OnSettingsChanged(object? sender, Core.Models.AppSettings e)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            RefreshPhoneTabVisibility();
+            if (!string.IsNullOrWhiteSpace(e.Language))
+            {
+                Loc.SetLanguage(e.Language);
+            }
+            Services.ThemeAccentService.ApplyTheme(e.UiTheme, e.UiAccent);
+        });
+    }
+
+    private void RefreshPhoneTabVisibility()
+    {
+        var isFeatureAccepted = _settingsService.Current.RemoteControlEnabled &&
+                                _settingsService.Current.RemoteControlConsentAccepted &&
+                                PhoneLinkVm is not null;
+        IsPhoneTabVisible = isFeatureAccepted;
+        if (!isFeatureAccepted && SelectedNavigationIndex == 6)
+        {
+            SelectedNavigationIndex = 4;
+        }
+    }
+
+    public void FocusPathInApp(string? localPath)
+    {
+        if (string.IsNullOrWhiteSpace(localPath))
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            var normalized = Path.GetFullPath(localPath.Trim())
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var matchedFolder = SyncFoldersVm.Folders.FirstOrDefault(f =>
+            {
+                var folderPath = Path.GetFullPath(f.LocalPath)
+                    .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                var prefix = folderPath == "/" ? "/" : folderPath + Path.DirectorySeparatorChar;
+                return string.Equals(normalized, folderPath, StringComparison.Ordinal) ||
+                       normalized.StartsWith(prefix, StringComparison.Ordinal);
+            });
+
+            if (matchedFolder is not null)
+            {
+                SyncFoldersVm.SelectedFolder = matchedFolder;
+            }
+        });
     }
 
     [RelayCommand]
@@ -433,6 +550,21 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
     {
         var dir = _settingsService.Current.DownloadDirectory;
         return string.IsNullOrWhiteSpace(dir) ? AppPaths.DefaultDownloadDirectory : dir;
+    }
+
+    public (bool NotificationsEnabled, bool SoundEnabled) GetNotificationMode() =>
+        (_settingsService.Current.NotificationsEnabled, _settingsService.Current.NotificationSoundEnabled);
+
+    public async Task SetNotificationModeFromTrayAsync(bool notificationsEnabled, bool soundEnabled)
+    {
+        var current = _settingsService.Current;
+        var updated = System.Text.Json.JsonSerializer.Deserialize<AppSettings>(
+            System.Text.Json.JsonSerializer.Serialize(current)) ?? new AppSettings();
+        updated.NotificationsEnabled = notificationsEnabled;
+        updated.NotificationSoundEnabled = soundEnabled;
+
+        await _settingsService.SaveAsync(updated);
+        TraySummaryChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public event EventHandler? TraySummaryChanged;
@@ -752,9 +884,91 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         _ = DispatchNotificationForLogAsync(log);
     }
 
+    private void OnSyncBatchNotification(object? sender, SyncBatchNotificationEventArgs args)
+    {
+        _ = DispatchSyncBatchNotificationAsync(args);
+    }
+
+    internal Task DispatchSyncBatchNotificationAsync(SyncBatchNotificationEventArgs args)
+    {
+        var currentAccount = _syncService?.CurrentAccount;
+        if (!string.IsNullOrWhiteSpace(args.AccountId) &&
+            !string.IsNullOrWhiteSpace(currentAccount?.Id) &&
+            !string.Equals(args.AccountId, currentAccount.Id, StringComparison.Ordinal))
+        {
+            return Task.CompletedTask;
+        }
+
+        if (args.IsStart)
+        {
+            var startBody = !string.IsNullOrWhiteSpace(args.PrimaryFolderName)
+                ? Loc.Format("NotifySyncStartedFolderFmt", args.PrimaryFolderName)
+                : Loc.Text("NotifySyncStartedAllBody");
+            return _notificationService.NotifyAsync(
+                Loc.Text("NotifySyncStartedTitle"),
+                ScopeNotificationBodyToActiveAccount(startBody, args.AccountEmail),
+                NotificationUrgency.Low,
+                bypassThrottle: true,
+                targetPath: args.TargetPath);
+        }
+
+        if (args.ErrorCount > 0)
+        {
+            var errorBody = args.TotalChanges > 0
+                ? Loc.Format("NotifySyncSummaryChangesAndErrorsFmt", args.TotalChanges, args.ErrorCount)
+                : Loc.Format("NotifySyncSummaryErrorsOnlyFmt", args.ErrorCount);
+            return _notificationService.NotifyAsync(
+                Loc.Text("NotifySyncCompletedWithErrorsTitle"),
+                ScopeNotificationBodyToActiveAccount(errorBody, args.AccountEmail),
+                NotificationUrgency.Critical,
+                bypassThrottle: true,
+                targetPath: args.TargetPath);
+        }
+
+        if (args.TotalChanges > 0)
+        {
+            var doneTitle = args.IsInitialSync
+                ? Loc.Text("NotifyInitialFolderSyncTitle")
+                : Loc.Text("NotifyFileSyncedTitle");
+            var doneBody = args.ConflictCount > 0
+                ? Loc.Format("NotifySyncSummaryChangesAndConflictsFmt", args.TotalChanges, args.ConflictCount)
+                : Loc.Format("NotifySyncSummaryChangesFmt", args.TotalChanges);
+            return _notificationService.NotifyAsync(
+                doneTitle,
+                ScopeNotificationBodyToActiveAccount(doneBody, args.AccountEmail),
+                NotificationUrgency.Normal,
+                bypassThrottle: true,
+                targetPath: args.TargetPath);
+        }
+
+        return _notificationService.NotifyAsync(
+            Loc.Text("NotifyFileSyncedTitle"),
+            ScopeNotificationBodyToActiveAccount(Loc.Text("NotifySyncSummaryNoChanges"), args.AccountEmail),
+            NotificationUrgency.Low,
+            bypassThrottle: true,
+            targetPath: args.TargetPath);
+    }
+
+    private string ScopeNotificationBodyToActiveAccount(string body, string? explicitAccountEmail = null)
+    {
+        var connectedCount = _syncService?.SavedAccounts?.Count(a => a is { IsConnected: true }) ?? 0;
+        if (connectedCount <= 1)
+        {
+            return body;
+        }
+
+        var email = !string.IsNullOrWhiteSpace(explicitAccountEmail)
+            ? explicitAccountEmail
+            : _syncService?.CurrentAccount?.EmailAddress;
+        return string.IsNullOrWhiteSpace(email)
+            ? body
+            : $"{email}: {body}";
+    }
+
     internal Task DispatchNotificationForLogAsync(SyncActivityLog log)
     {
         var body = ActivityLogItemViewModel.FormatLocalizedMessage(log, Loc);
+        var scopedBody = ScopeNotificationBodyToActiveAccount(body);
 
         return log.Action switch
         {
@@ -780,107 +994,82 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
                 bypassThrottle: true),
             "FolderMapped" => _notificationService.NotifyAsync(
                 Loc.Text("NotifyFolderMappedTitle"),
-                body,
+                scopedBody,
                 NotificationUrgency.Normal,
                 bypassThrottle: true,
                 targetPath: log.TargetPath),
             "FolderUnmapped" => _notificationService.NotifyAsync(
                 Loc.Text("NotifyFolderUnmappedTitle"),
-                body,
+                scopedBody,
                 NotificationUrgency.Normal,
                 bypassThrottle: true,
                 targetPath: log.TargetPath),
             "ModeChanged" => _notificationService.NotifyAsync(
                 Loc.Text("NotifyModeChangedTitle"),
-                body,
-                NotificationUrgency.Normal,
-                bypassThrottle: true,
-                targetPath: log.TargetPath),
-            "SyncCompleted" when !log.Message.Contains("sem alterações", StringComparison.OrdinalIgnoreCase) =>
-                _notificationService.NotifyAsync(
-                    Loc.Text("NotifyFileSyncedTitle"),
-                    body,
-                    NotificationUrgency.Low,
-                    targetPath: log.TargetPath),
-            "Uploaded" or "ApiUpload" => _notificationService.NotifyAsync(
-                Loc.Text("NotifyUploadedTitle"),
-                body,
-                NotificationUrgency.Low,
-                targetPath: log.TargetPath),
-            "Downloaded" => _notificationService.NotifyAsync(
-                Loc.Text("NotifyDownloadedTitle"),
-                body,
-                NotificationUrgency.Low,
-                targetPath: log.TargetPath),
-            "ConflictRenamed" => _notificationService.NotifyAsync(
-                Loc.Text("NotifyConflictTitle"),
-                body,
+                scopedBody,
                 NotificationUrgency.Normal,
                 bypassThrottle: true,
                 targetPath: log.TargetPath),
             "FolderPaused" => _notificationService.NotifyAsync(
                 Loc.Text("NotifyFolderPausedTitle"),
-                body,
+                scopedBody,
                 NotificationUrgency.Normal,
                 bypassThrottle: true,
                 targetPath: log.TargetPath),
             "FolderResumed" => _notificationService.NotifyAsync(
                 Loc.Text("NotifyFolderResumedTitle"),
-                body,
+                scopedBody,
                 NotificationUrgency.Normal,
                 bypassThrottle: true,
                 targetPath: log.TargetPath),
-            "LocalTrashed" => _notificationService.NotifyAsync(
-                Loc.Text("NotifyLocalTrashedTitle"),
-                body,
-                NotificationUrgency.Normal,
+            "ApiUpload" => _notificationService.NotifyAsync(
+                Loc.Text("NotifyUploadedTitle"),
+                scopedBody,
+                NotificationUrgency.Low,
                 targetPath: log.TargetPath),
-            "RemoteTrashed" => _notificationService.NotifyAsync(
+            "RemoteTrashed" when string.IsNullOrWhiteSpace(log.SyncFolderId) => _notificationService.NotifyAsync(
                 Loc.Text("NotifyRemoteTrashedTitle"),
-                body,
+                scopedBody,
                 NotificationUrgency.Normal),
             "RemoteRestored" => _notificationService.NotifyAsync(
                 Loc.Text("NotifyRestoredTitle"),
-                body,
+                scopedBody,
                 NotificationUrgency.Normal,
                 bypassThrottle: true),
             "RemoteDeletedPermanent" => _notificationService.NotifyAsync(
                 Loc.Text("NotifyDeletedPermanentTitle"),
-                body,
+                scopedBody,
                 NotificationUrgency.Normal,
                 bypassThrottle: true),
             "TrashEmptied" => _notificationService.NotifyAsync(
                 Loc.Text("NotifyTrashEmptiedTitle"),
-                body,
+                scopedBody,
                 NotificationUrgency.Normal,
                 bypassThrottle: true),
             "ManualDownload" => _notificationService.NotifyAsync(
                 Loc.Text("NotifyDownloadedTitle"),
-                body,
+                scopedBody,
                 NotificationUrgency.Normal,
-                bypassThrottle: true,
                 targetPath: log.TargetPath),
-            "InitialFolderSyncCompleted" => _notificationService.NotifyAsync(
-                Loc.Text("NotifyInitialFolderSyncTitle"),
-                body,
-                NotificationUrgency.Normal,
-                bypassThrottle: true,
-                targetPath: log.TargetPath),
-            "ManualDownloadFailed" or "DownloadFailed" => _notificationService.NotifyAsync(
+            "ManualDownloadFailed" => _notificationService.NotifyAsync(
                 Loc.Text("NotifyDownloadFailedTitle"),
-                body,
+                scopedBody,
                 NotificationUrgency.Critical,
                 bypassThrottle: true),
-            "UploadFailed" => _notificationService.NotifyAsync(
-                Loc.Text("NotifyUploadFailedTitle"),
-                body,
-                NotificationUrgency.Critical,
-                bypassThrottle: true),
-            "SyncError" or "ApiUploadFailed" => _notificationService.NotifyAsync(
+            "ApiUploadFailed" => _notificationService.NotifyAsync(
                 Loc.Text("NotifySyncErrorTitle"),
-                body,
+                scopedBody,
                 NotificationUrgency.Critical,
                 bypassThrottle: true),
+            "SyncError" when string.IsNullOrWhiteSpace(log.SyncFolderId) => _notificationService.NotifyAsync(
+                Loc.Text("NotifySyncErrorTitle"),
+                scopedBody,
+                NotificationUrgency.Critical,
+                bypassThrottle: true),
+            // Per-item and per-folder sync events stay in Activity Logs; desktop toasts only fire for the full sync batch.
+            "SyncStarted" or "SyncCompleted" or "InitialFolderSyncCompleted"
+                or "Uploaded" or "Downloaded" or "LocalTrashed" or "RemoteTrashed"
+                or "ConflictRenamed" or "UploadFailed" or "DownloadFailed" or "SyncError" => Task.CompletedTask,
             _ => Task.CompletedTask
         };
     }
@@ -963,13 +1152,23 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         if (account.IsConnected && account.Quota.LimitBytes > 0 && account.Quota.UsagePercentage >= 80.0)
         {
             var isFull = account.Quota.UsageBytes >= account.Quota.LimitBytes || account.Quota.UsagePercentage >= 99.5;
-            var alertBody = isFull
-                ? Loc.Format("StorageFullFmt", account.Quota.UsagePercentage)
-                : Loc.Format("StorageWarningFmt", account.Quota.UsagePercentage);
-            _ = _notificationService.NotifyAsync(
-                Loc.Text("StorageLabel"),
-                alertBody,
-                isFull ? NotificationUrgency.Critical : NotificationUrgency.Normal);
+            var storageKey = $"{account.Id}:{(isFull ? "full" : "warn")}";
+            if (!string.Equals(_lastStorageAlertAccountKey, storageKey, StringComparison.Ordinal))
+            {
+                _lastStorageAlertAccountKey = storageKey;
+                var alertBody = isFull
+                    ? Loc.Format("StorageFullFmt", account.Quota.UsagePercentage)
+                    : Loc.Format("StorageWarningFmt", account.Quota.UsagePercentage);
+                _ = _notificationService.NotifyAsync(
+                    Loc.Text("StorageLabel"),
+                    ScopeNotificationBodyToActiveAccount(alertBody, account.EmailAddress),
+                    isFull ? NotificationUrgency.Critical : NotificationUrgency.Normal,
+                    bypassThrottle: true);
+            }
+        }
+        else if (!account.IsConnected)
+        {
+            _lastStorageAlertAccountKey = null;
         }
 
         TraySummaryChanged?.Invoke(this, EventArgs.Empty);
@@ -991,8 +1190,20 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         _syncService.TransferUpdated -= OnTransferUpdated;
         _syncService.ActivityLogged -= OnActivityLogged;
         _syncService.ConnectivityChanged -= OnConnectivityChanged;
+        _syncService.SyncBatchNotification -= OnSyncBatchNotification;
+        if (_syncService.ConflictResolver is not null)
+        {
+            _syncService.ConflictResolver = null;
+        }
+        CancelPendingConflictPromptOnDispose();
+        if (_remoteControl is not null)
+        {
+            _remoteControl.DevicesChanged -= OnRemoteDevicesChanged;
+            _remoteControl.StateChanged -= OnRemoteDevicesChanged;
+        }
         _updateScheduleCts?.Cancel();
         _updateScheduleCts?.Dispose();
+        PhoneLinkVm?.Dispose();
         FileHubVm.Dispose();
     }
 }

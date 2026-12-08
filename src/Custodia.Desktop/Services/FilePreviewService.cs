@@ -66,7 +66,7 @@ public sealed class FilePreviewService : IDisposable
 
     private const string GoogleVidsMimeType = "application/vnd.google-apps.vid";
     private const string GoogleDrawingMimeType = "application/vnd.google-apps.drawing";
-    private const long MaxRemoteMediaPreviewBytes = 100L * 1024 * 1024;
+    private const long MaxRemoteMediaPreviewBytes = 15L * 1024 * 1024;
 
     private static readonly HashSet<string> NonExportableGoogleWorkspaceMimes = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -87,6 +87,59 @@ public sealed class FilePreviewService : IDisposable
 
     public bool IsAudioPlaying => _audioProcess is { HasExited: false };
 
+    public static bool IsMediaFile(string? fileName, string? mimeType, bool isGoogleWorkspaceDoc = false)
+    {
+        if (isGoogleWorkspaceDoc)
+        {
+            return false;
+        }
+
+        var ext = Path.GetExtension(fileName ?? string.Empty);
+        if (!string.IsNullOrWhiteSpace(ext) &&
+            (ImageExtensions.Contains(ext) || VideoExtensions.Contains(ext) || AudioExtensions.Contains(ext)))
+        {
+            return true;
+        }
+
+        return !string.IsNullOrWhiteSpace(mimeType) &&
+               (mimeType.StartsWith("image/", StringComparison.OrdinalIgnoreCase) ||
+                mimeType.StartsWith("video/", StringComparison.OrdinalIgnoreCase) ||
+                mimeType.StartsWith("audio/", StringComparison.OrdinalIgnoreCase));
+    }
+
+    public static bool IsVideoFile(string? fileName, string? mimeType, bool isGoogleWorkspaceDoc = false)
+    {
+        if (isGoogleWorkspaceDoc)
+        {
+            return false;
+        }
+
+        var ext = Path.GetExtension(fileName ?? string.Empty);
+        if (!string.IsNullOrWhiteSpace(ext) && VideoExtensions.Contains(ext))
+        {
+            return true;
+        }
+
+        return !string.IsNullOrWhiteSpace(mimeType) &&
+               mimeType.StartsWith("video/", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsValidCachedFile(string path, long expectedSizeBytes)
+    {
+        if (!File.Exists(path))
+        {
+            return false;
+        }
+
+        var length = new FileInfo(path).Length;
+        if (length <= 0)
+        {
+            return false;
+        }
+
+        return expectedSizeBytes <= 0 || length == expectedSizeBytes;
+    }
+
     public FilePreviewService(IGoogleDriveClient driveClient)
     {
         _driveClient = driveClient;
@@ -95,6 +148,116 @@ public sealed class FilePreviewService : IDisposable
         _cacheDirectory = Path.Combine(rootCacheDir, "preview");
         PosixPermissionHelper.EnsurePrivateDirectory(rootCacheDir);
         PosixPermissionHelper.EnsurePrivateDirectory(_cacheDirectory);
+    }
+
+    public async Task<string?> EnsureLocalMediaFileAsync(
+        string fileName,
+        string? localFullPath,
+        string remoteFileId,
+        bool isGoogleWorkspaceDoc,
+        string? mimeType,
+        CancellationToken cancellationToken = default,
+        long expectedSizeBytes = 0)
+    {
+        if (!string.IsNullOrWhiteSpace(localFullPath) && File.Exists(localFullPath))
+        {
+            return localFullPath;
+        }
+
+        if (isGoogleWorkspaceDoc || string.IsNullOrWhiteSpace(remoteFileId) || !_driveClient.IsConnected)
+        {
+            return null;
+        }
+
+        var ext = ResolveEffectiveExtension(fileName, mimeType, isGoogleWorkspaceDoc: false);
+        if (string.IsNullOrWhiteSpace(ext))
+        {
+            ext = ResolveMediaFallbackExtension(mimeType);
+        }
+
+        var safeRemoteId = DriveSyncService.SanitizeRemoteSegment(remoteFileId);
+        var resolvedPath = Path.Combine(_cacheDirectory, $"{safeRemoteId}{ext}");
+        if (IsValidCachedFile(resolvedPath, expectedSizeBytes))
+        {
+            return resolvedPath;
+        }
+
+        var keyGate = _cacheKeyLocks.GetOrAdd(safeRemoteId, _ => new SemaphoreSlim(1, 1));
+        await keyGate.WaitAsync(cancellationToken);
+        try
+        {
+            if (IsValidCachedFile(resolvedPath, expectedSizeBytes))
+            {
+                return resolvedPath;
+            }
+
+            Directory.CreateDirectory(_cacheDirectory);
+            var tempPath = $"{resolvedPath}.{Guid.NewGuid():N}.tmp";
+            try
+            {
+                await _driveClient.DownloadFileAsync(remoteFileId, tempPath, null, cancellationToken);
+                if (File.Exists(tempPath) && new FileInfo(tempPath).Length > 0)
+                {
+                    File.Move(tempPath, resolvedPath, overwrite: true);
+                }
+            }
+            catch
+            {
+                try
+                {
+                    if (File.Exists(tempPath))
+                    {
+                        File.Delete(tempPath);
+                    }
+                }
+                catch
+                {
+                }
+
+                throw;
+            }
+        }
+        finally
+        {
+            keyGate.Release();
+        }
+
+        return File.Exists(resolvedPath) ? resolvedPath : null;
+    }
+
+    private static string ResolveMediaFallbackExtension(string? mimeType)
+    {
+        if (string.IsNullOrWhiteSpace(mimeType))
+        {
+            return ".bin";
+        }
+
+        var normalized = mimeType.Split(';', 2)[0].Trim().ToLowerInvariant();
+        return normalized switch
+        {
+            "image/jpeg" or "image/jpg" => ".jpg",
+            "image/png" => ".png",
+            "image/webp" => ".webp",
+            "image/gif" => ".gif",
+            "image/bmp" => ".bmp",
+            "image/svg+xml" => ".svg",
+            "image/avif" => ".avif",
+            "image/heic" => ".heic",
+            "video/mp4" => ".mp4",
+            "video/webm" => ".webm",
+            "video/x-matroska" => ".mkv",
+            "video/quicktime" => ".mov",
+            "video/x-msvideo" => ".avi",
+            "audio/mpeg" => ".mp3",
+            "audio/ogg" => ".ogg",
+            "audio/wav" or "audio/x-wav" => ".wav",
+            "audio/flac" => ".flac",
+            "audio/mp4" or "audio/aac" => ".m4a",
+            _ when normalized.StartsWith("image/", StringComparison.Ordinal) => ".jpg",
+            _ when normalized.StartsWith("video/", StringComparison.Ordinal) => ".mp4",
+            _ when normalized.StartsWith("audio/", StringComparison.Ordinal) => ".mp3",
+            _ => ".bin"
+        };
     }
 
     public async Task<FilePreviewResult> BuildPreviewAsync(
@@ -123,11 +286,19 @@ public sealed class FilePreviewService : IDisposable
                 return new FilePreviewResult(PreviewKind.Unsupported, string.Empty);
             }
 
-            var isLargeRemoteMedia = !isGoogleWorkspaceDoc &&
-                sizeBytes > MaxRemoteMediaPreviewBytes &&
-                (VideoExtensions.Contains(ext) || AudioExtensions.Contains(ext));
+            var safeRemoteId = DriveSyncService.SanitizeRemoteSegment(remoteFileId);
+            var safeCacheName = $"{safeRemoteId}{(string.IsNullOrWhiteSpace(ext) ? ".bin" : ext)}";
+            var cachedCandidatePath = Path.Combine(_cacheDirectory, safeCacheName);
+            var isVideoExt = !isGoogleWorkspaceDoc && VideoExtensions.Contains(ext);
+            var isAudioExt = !isGoogleWorkspaceDoc && AudioExtensions.Contains(ext);
+            var hasValidCachedMedia = IsValidCachedFile(cachedCandidatePath, sizeBytes);
 
-            if (isLargeRemoteMedia)
+            var shouldSkipRemoteMediaDownload =
+                !hasValidCachedMedia &&
+                ((isVideoExt && (!string.IsNullOrWhiteSpace(thumbnailLink) || sizeBytes > MaxRemoteMediaPreviewBytes)) ||
+                 (isAudioExt && sizeBytes > MaxRemoteMediaPreviewBytes));
+
+            if (shouldSkipRemoteMediaDownload)
             {
                 var mediaThumb = await TryLoadGridThumbnailAsync(
                     fileName,
@@ -136,11 +307,10 @@ public sealed class FilePreviewService : IDisposable
                     sizeBytes,
                     cancellationToken,
                     thumbnailLink);
-                var kind = VideoExtensions.Contains(ext) ? PreviewKind.Video : PreviewKind.Audio;
+                var kind = isVideoExt ? PreviewKind.Video : PreviewKind.Audio;
                 return new FilePreviewResult(kind, string.Empty, VisualBitmap: mediaThumb);
             }
 
-            var safeRemoteId = DriveSyncService.SanitizeRemoteSegment(remoteFileId);
             var keyGate = _cacheKeyLocks.GetOrAdd(safeRemoteId, _ => new SemaphoreSlim(1, 1));
             await keyGate.WaitAsync(cancellationToken);
             try
@@ -180,12 +350,34 @@ public sealed class FilePreviewService : IDisposable
                 }
                 else
                 {
-                    var safeCacheName = $"{safeRemoteId}{(string.IsNullOrWhiteSpace(ext) ? ".bin" : ext)}";
-                    resolvedPath = Path.Combine(_cacheDirectory, safeCacheName);
-
-                    if (!File.Exists(resolvedPath) || new FileInfo(resolvedPath).Length == 0)
+                    resolvedPath = cachedCandidatePath;
+                    if (!IsValidCachedFile(resolvedPath, sizeBytes))
                     {
-                        await _driveClient.DownloadFileAsync(remoteFileId, resolvedPath, null, cancellationToken);
+                        Directory.CreateDirectory(_cacheDirectory);
+                        var tempPath = $"{resolvedPath}.{Guid.NewGuid():N}.tmp";
+                        try
+                        {
+                            await _driveClient.DownloadFileAsync(remoteFileId, tempPath, null, cancellationToken);
+                            if (File.Exists(tempPath) && new FileInfo(tempPath).Length > 0)
+                            {
+                                File.Move(tempPath, resolvedPath, overwrite: true);
+                            }
+                        }
+                        catch
+                        {
+                            try
+                            {
+                                if (File.Exists(tempPath))
+                                {
+                                    File.Delete(tempPath);
+                                }
+                            }
+                            catch
+                            {
+                            }
+
+                            throw;
+                        }
                     }
                 }
             }
@@ -389,6 +581,11 @@ public sealed class FilePreviewService : IDisposable
         var downloadedTempForThumb = false;
         if (string.IsNullOrWhiteSpace(sourcePath) || !File.Exists(sourcePath))
         {
+            if (isVideo && hasThumbLink)
+            {
+                return null;
+            }
+
             var maxRemoteBytes = isImage ? 4L * 1024 * 1024 : 10L * 1024 * 1024;
             if (string.IsNullOrWhiteSpace(remoteFileId) || !_driveClient.IsConnected || sizeBytes > maxRemoteBytes)
             {
@@ -404,7 +601,30 @@ public sealed class FilePreviewService : IDisposable
             {
                 if (!File.Exists(cachedSource) || new FileInfo(cachedSource).Length == 0)
                 {
-                    await _driveClient.DownloadFileAsync(remoteFileId, cachedSource, null, cancellationToken);
+                    var tempPath = $"{cachedSource}.{Guid.NewGuid():N}.tmp";
+                    try
+                    {
+                        await _driveClient.DownloadFileAsync(remoteFileId, tempPath, null, cancellationToken);
+                        if (File.Exists(tempPath) && new FileInfo(tempPath).Length > 0)
+                        {
+                            File.Move(tempPath, cachedSource, overwrite: true);
+                        }
+                    }
+                    catch
+                    {
+                        try
+                        {
+                            if (File.Exists(tempPath))
+                            {
+                                File.Delete(tempPath);
+                            }
+                        }
+                        catch
+                        {
+                        }
+
+                        throw;
+                    }
                 }
 
                 downloadedTempForThumb = sizeBytes > 2 * 1024 * 1024;
@@ -499,12 +719,31 @@ public sealed class FilePreviewService : IDisposable
                 proc.EnableRaisingEvents = true;
                 proc.Exited += (_, _) => onPlaybackEnded();
                 _audioProcess = proc;
+                return;
             }
         }
         catch
         {
-            onPlaybackEnded();
         }
+
+        if (OperatingSystem.IsLinux())
+        {
+            try
+            {
+                var xdg = new ProcessStartInfo("xdg-open")
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+                xdg.ArgumentList.Add(localFilePath);
+                using var xdgProc = Process.Start(xdg);
+            }
+            catch
+            {
+            }
+        }
+
+        onPlaybackEnded();
     }
 
     public void StopAudio()
@@ -526,50 +765,13 @@ public sealed class FilePreviewService : IDisposable
         }
     }
 
-    public static void PlayVideoExternal(string localFilePath, string title)
+    public static bool PlayVideoExternal(
+        string localFilePath,
+        string title,
+        string? preferredPlayerId = null,
+        string? customCommand = null)
     {
-        if (!File.Exists(localFilePath))
-        {
-            return;
-        }
-
-        if (OperatingSystem.IsLinux())
-        {
-            try
-            {
-                var xdg = new ProcessStartInfo("xdg-open")
-                {
-                    UseShellExecute = false,
-                    CreateNoWindow = true
-                };
-                xdg.ArgumentList.Add(localFilePath);
-                using var xdgProc = Process.Start(xdg);
-                if (xdgProc is not null)
-                {
-                    return;
-                }
-            }
-            catch
-            {
-            }
-        }
-
-        try
-        {
-            var psi = new ProcessStartInfo("ffplay")
-            {
-                UseShellExecute = false,
-                CreateNoWindow = true
-            };
-            psi.ArgumentList.Add("-autoexit");
-            psi.ArgumentList.Add("-window_title");
-            psi.ArgumentList.Add($"Custódia — {title}");
-            psi.ArgumentList.Add(localFilePath);
-            using var proc = Process.Start(psi);
-        }
-        catch
-        {
-        }
+        return VideoPlayerLauncher.TryLaunchVideo(localFilePath, preferredPlayerId, customCommand, out _);
     }
 
     private async Task<Bitmap?> LoadImageBitmapAsync(string filePath, string ext, string key, CancellationToken ct)
