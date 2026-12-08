@@ -1,7 +1,5 @@
 # Histórico de Versões (Changelog)
 
-Todas as mudanças principais do Custódia seguem versionamento semântico (`MAJOR.MINOR.PATCH`).
-
 ## [4.1.0] - 2026-12-08
 
 ### Novidades
