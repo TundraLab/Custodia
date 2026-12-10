@@ -121,12 +121,13 @@ O núcleo do app funciona sem dependências externas, mas a geração completa d
 
 ---
 
-## 8. API REST local (`127.0.0.1:5080`) não responde
+## 8. API REST local (`127.0.0.1:5080`) não responde ou retorna `401`
 
 1. Confirme que o Custódia está em execução (o servidor HTTP embarcado sobe junto com a aplicação).
-2. Teste localmente em *loopback*:
+2. Teste localmente em *loopback* enviando o token Bearer (`~/.config/custodia/api-token`):
    ```bash
-   curl -s http://127.0.0.1:5080/api/v1/status
+   API_TOKEN="$(cat ~/.config/custodia/api-token)"
+   curl -s -H "Authorization: Bearer ${API_TOKEN}" http://127.0.0.1:5080/api/v1/status
    ```
 3. Verifique se outro processo local já está ocupando a porta `5080`:
    ```bash
@@ -136,7 +137,37 @@ O núcleo do app funciona sem dependências externas, mas a geração completa d
 
 ---
 
-## 9. Coletando diagnóstico técnico para reportar um bug
+## 9. Drive Virtual (`~/Custódia`) não monta via FUSE
+
+- **Erro de `fusermount3` ausente:** instale o FUSE 3 na sua distribuição:
+  - Fedora: `sudo dnf install fuse3`
+  - Ubuntu / Pop!_OS / Debian: `sudo apt install fuse3`
+- **Ponto de montagem preso após fechamento abrupto:** desmonte com segurança e reative em **Configurações**:
+  ```bash
+  fusermount3 -u -z ~/Custódia
+  ```
+
+---
+
+## 10. Emblemas ou menu do Custódia não aparecem no Nautilus / Dolphin
+
+- **GNOME Arquivos (Nautilus):** confira se `python3-nautilus` (`nautilus-python`) está instalado e reinicie o daemon do Nautilus em background para recarregar extensões:
+  ```bash
+  nautilus -q
+  ```
+- **KDE Dolphin:** verifique se os ServiceMenus estão habilitados nas configurações de menu de contexto do Dolphin e confira as opções de integração em **Configurações** no Custódia.
+
+---
+
+## 11. App Android exibe "PC desconectado" ou falha ao parear
+
+- **QR Code expirado:** o código de pareamento expira após **5 minutos** por segurança; clique em gerar um novo código no Desktop se o QR expirar antes da leitura.
+- **PC offline / hibernando:** o celular mantém a conexão em segundo plano e reconecta automaticamente quando o Desktop volta a rodar.
+- **Sistema encerrando o monitoramento em segundo plano:** no app Android, abra as configurações (engrenagem) e toque em **Permitir segundo plano** para liberar a otimização de bateria.
+
+---
+
+## 12. Coletando diagnóstico técnico para reportar um bug
 
 Na aba **Sobre** do Custódia:
 1. Selecione **Bug / Erro** no formulário de suporte.

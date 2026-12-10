@@ -42,8 +42,17 @@ Todos os diretórios e arquivos sensíveis criados pelo Custódia recebem permis
 ## 4. Superfície da API REST Local (`127.0.0.1:5080`)
 
 - A API embarcada escuta **exclusivamente em *loopback* (`127.0.0.1:5080`)**, nunca em `0.0.0.0`.
+- Todas as rotas operacionais `/api/v1/*` exigem token Bearer (`~/.config/custodia/api-token`, permissão `0600`, enviável via `Authorization: Bearer <token>` ou `X-Api-Key: <token>`), permanecendo aberto apenas `GET /api/v1/openapi.json` para autodescoberta local.
 - Permite que scripts locais e agentes de IA interajam com o Custódia sem acessar nem manipular diretamente seus tokens OAuth2.
 - **Recomendação:** não exponha a porta `5080` para fora da máquina (via proxy reverso, redirecionamento de porta ou túnel público).
+
+---
+
+## 5. Acesso Remoto pelo Celular (E2EE) e Ponte Relay
+
+- **Criptografia ponta a ponta (E2EE):** pareamento exclusivo via QR Code (validade de 5 minutos) + código de confirmação de 8 dígitos e envelopes autenticados em **AES-256-GCM** (nonce de 12 bytes, tag de 16 bytes e janela anti-replay de 10 minutos).
+- **Zero-Knowledge no Relay (`relay.tundralab.com.br`):** a ponte encaminha apenas pacotes criptografados de status/comando em memória e nunca recebe arquivos, fotos ou credenciais Google (detalhes em [Acesso pelo Celular e Relay](MOBILE_RELAY.md)).
+- **Revogação imediata:** cada dispositivo móvel pareado pode ser revogado individualmente na aba **Telefone** ou em **Configurações > Acesso pelo celular**.
 
 ---
 

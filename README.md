@@ -33,11 +33,13 @@
 | Guia | Conteúdo |
 | :--- | :--- |
 | **[Configuração OAuth2](docs/OAUTH_SETUP.md)** | Passo a passo ilustrado para criar o `credentials.json` no Google Cloud Console e conectar sua conta |
+| **[Drive Virtual e Nautilus / Dolphin](docs/VIRTUAL_DRIVE_SHELL.md)** | Montagem FUSE sob demanda em `~/Custódia`, Drives Compartilhados, emblemas, menus de contexto e CLI |
+| **[Acesso pelo Celular (Android + Relay E2EE)](docs/MOBILE_RELAY.md)** | Pareamento por QR Code, app Android, 3 widgets nativos, criptografia E2EE e self-host do Relay |
 | **[Compatibilidade Linux](docs/COMPATIBILITY.md)** | Matriz de recursos testados vs. suportados em GNOME, KDE Plasma 5/6, COSMIC, Wayland e X11 |
-| **[Segurança e Privacidade](docs/SECURITY.md)** | Modelo BYO-OAuth2, permissões `0700`/`0600`, renovação de tokens e superfície da API local |
-| **[Perguntas Frequentes (FAQ)](docs/FAQ.md)** | Modo offline, política de conflitos, restauração da Lixeira, múltiplas contas e remoção total |
-| **[Solução de Problemas](docs/TROUBLESHOOTING.md)** | Diagnóstico para `.rpm`, `.AppImage`/FUSE, bandeja no GNOME, D-Bus, erro `403` e pré-visualização |
-| **[API REST Local](docs/API.md)** | Endpoints em `127.0.0.1:5080`, OpenAPI `3.0.3`, exemplos em Python e integração com agentes de IA |
+| **[Segurança e Privacidade](docs/SECURITY.md)** | Modelo BYO-OAuth2, cofre `libsecret` (AES-256-GCM), ponte E2EE, permissões `0700`/`0600` e API local |
+| **[Perguntas Frequentes (FAQ)](docs/FAQ.md)** | Modo offline, conflitos interativos, histórico de versões, Lixeira, múltiplas contas e remoção total |
+| **[Solução de Problemas](docs/TROUBLESHOOTING.md)** | Diagnóstico para `.rpm`, `.AppImage`/FUSE, bandeja GNOME, Nautilus/Dolphin, celular, erro `403` e prévias |
+| **[API REST Local](docs/API.md)** | Endpoints em `127.0.0.1:5080`, autenticação Bearer, OpenAPI `3.0.3`, exemplos Python e agentes de IA |
 
 ## Prévia visual
 

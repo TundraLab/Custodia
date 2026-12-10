@@ -50,3 +50,15 @@ The application works normally without these packages; they only enable advanced
 | `ffmpeg` | Video/audio thumbnails, duration, and preview |
 | `libreoffice` | Office document preview (`DOCX`, `XLSX`, `PPTX`, `ODT`, `ODS`, `ODP`) |
 | `ImageMagick` | Auxiliary image processing |
+| `fuse3` (`fusermount3`) | On-demand **Virtual Drive (`~/Custódia`)** FUSE mounting |
+| `python3-nautilus` / `nautilus-python` | Live emblems and native context menu in GNOME Files (Nautilus) |
+| `secret-tool` (`libsecret`) | Native OAuth vault master key storage in GNOME Keyring / KWallet |
+| `mpv` / `vlc` / `celluloid` / `haruna` | Standalone players auto-detected by the video player selector |
+
+---
+
+## Companion Mobile App (`Custodia Mobile`)
+
+| Platform | Requirement | Supported Features |
+| :--- | :--- | :--- |
+| **Android** (phones and tablets) | **Android 8.0+** (`minSdk 26`, `targetSdk 36`) | E2EE QR + 2FA PIN pairing, background monitoring service, **3 home-screen widgets** (Compact, Panel, and Cloud) with Light/Dark themes, and configurable alerts |

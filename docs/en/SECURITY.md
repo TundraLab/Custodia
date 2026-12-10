@@ -42,8 +42,17 @@ All sensitive directories and files created by Custódia receive permissions res
 ## 4. Local REST API Surface (`127.0.0.1:5080`)
 
 - The embedded API listens **exclusively on *loopback* (`127.0.0.1:5080`)**, never on `0.0.0.0`.
+- All operational `/api/v1/*` routes require a local Bearer token stored in `~/.config/custodia/api-token` (`0600` permissions, passed as `Authorization: Bearer <token>` or `X-Api-Key: <token>`); only `GET /api/v1/openapi.json` remains open on loopback for schema discovery.
 - Allows local scripts and AI agents to interact with Custódia without accessing or directly handling your OAuth2 tokens.
 - **Recommendation:** do not expose port `5080` outside the machine (via reverse proxy, port forwarding, or public tunnel).
+
+---
+
+## 5. E2EE Mobile Remote Access and Relay Bridge
+
+- **End-to-end encryption (E2EE):** exclusive QR Code pairing (5-minute expiration) + 8-digit confirmation PIN and authenticated **AES-256-GCM** envelopes (12-byte nonce, 16-byte tag, and 10-minute anti-replay window).
+- **Zero-Knowledge Relay (`relay.tundralab.com.br`):** forwards strictly encrypted status/command packets in memory without storing files, photos, or Google OAuth tokens (see [Mobile Access & E2EE Relay](MOBILE_RELAY.md)).
+- **Instant revocation:** any paired mobile device can be revoked individually from the **Phone** tab or under **Settings > Mobile Access**.
 
 ---
 

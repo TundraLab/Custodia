@@ -50,3 +50,15 @@ O aplicativo funciona normalmente sem esses pacotes; eles habilitam apenas gera�
 | `ffmpeg` | Miniaturas, duração e pré-visualização de vídeo/áudio |
 | `libreoffice` | Pré-visualização de documentos Office (`DOCX`, `XLSX`, `PPTX`, `ODT`, `ODS`, `ODP`) |
 | `ImageMagick` | Processamento auxiliar de imagens |
+| `fuse3` (`fusermount3`) | Montagem do **Drive Virtual (`~/Custódia`)** sob demanda |
+| `python3-nautilus` / `nautilus-python` | Emblemas e menu de contexto nativo no GNOME Arquivos (Nautilus) |
+| `secret-tool` (`libsecret`) | Armazenamento da chave mestra do cofre OAuth no GNOME Keyring / KWallet |
+| `mpv` / `vlc` / `celluloid` / `haruna` | Reprodutores detectados automaticamente pelo seletor de player de vídeo |
+
+---
+
+## Aplicativo Móvel Companheiro (`Custodia Mobile`)
+
+| Plataforma | Requisito | Recursos compatíveis |
+| :--- | :--- | :--- |
+| **Android** (celulares e tablets) | **Android 8.0+** (`minSdk 26`, `targetSdk 36`) | Pareamento QR + PIN 2FA E2EE, monitoramento em segundo plano, **3 widgets nativos** (Compacto, Painel e Nuvem) com tema Claro/Escuro e notificações configuráveis |

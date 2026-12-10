@@ -33,11 +33,13 @@
 | Guide | Contents |
 | :--- | :--- |
 | **[OAuth2 Setup](OAUTH_SETUP.md)** | Illustrated step-by-step guide to create `credentials.json` in Google Cloud Console and connect your account |
+| **[Virtual Drive & Nautilus / Dolphin](VIRTUAL_DRIVE_SHELL.md)** | On-demand FUSE mount at `~/Custódia`, Shared Drives, emblems, context menus, and CLI flags |
+| **[Mobile Access (Android + E2EE Relay)](MOBILE_RELAY.md)** | QR Code pairing, Android companion app, 3 home widgets, E2EE encryption, and Relay self-hosting |
 | **[Linux Compatibility](COMPATIBILITY.md)** | Matrix of tested vs. supported features across GNOME, KDE Plasma 5/6, COSMIC, Wayland, and X11 |
-| **[Security & Privacy](SECURITY.md)** | BYO-OAuth2 model, `0700`/`0600` permissions, token refresh, and local API surface |
-| **[Frequently Asked Questions (FAQ)](FAQ.md)** | Offline mode, conflict policy, Trash recovery, multiple accounts, and complete removal |
-| **[Troubleshooting](TROUBLESHOOTING.md)** | Diagnostics for `.rpm`, `.AppImage`/FUSE, GNOME tray icon, D-Bus, `403` error, and previews |
-| **[Local REST API](API.md)** | Endpoints on `127.0.0.1:5080`, OpenAPI `3.0.3`, Python examples, and AI agent integration |
+| **[Security & Privacy](SECURITY.md)** | BYO-OAuth2 model, `libsecret` vault (AES-256-GCM), E2EE bridge, `0700`/`0600` permissions, and local API |
+| **[Frequently Asked Questions (FAQ)](FAQ.md)** | Offline mode, interactive conflicts, version history, Trash recovery, multiple accounts, and removal |
+| **[Troubleshooting](TROUBLESHOOTING.md)** | Diagnostics for `.rpm`, `.AppImage`/FUSE, GNOME tray, Nautilus/Dolphin, mobile relay, `403`, and previews |
+| **[Local REST API](API.md)** | Endpoints on `127.0.0.1:5080`, Bearer auth, OpenAPI `3.0.3`, Python examples, and AI agents |
 
 ## Visual Preview
 

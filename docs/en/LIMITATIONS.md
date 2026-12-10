@@ -52,8 +52,10 @@ To avoid uploading transient browser/editor files and huge build trees, `AppSett
 
 ---
 
-## 7. Supported architecture, installer runtime, and RAM cleaner
+## 7. Supported architecture, Android, Relay, and RAM cleaner
 
-- **Target architecture:** Linux `x86_64` only (no `ARM64`, Windows, or macOS builds).
+- **Desktop target architecture:** Linux `x86_64` only (no `ARM64`, Windows, or macOS builds).
+- **Mobile companion (`Custodia Mobile`):** Android **8.0+** (`minSdk 26`), acting strictly as an encrypted remote controller via Relay (it does not sync Drive folders onto phone storage).
+- **Default Relay capacity (`custodia-relay`):** the Docker setup under `server/custodia-relay` caps concurrent connections by default at `MAX_HOSTS=500` PCs and `MAX_CLIENTS=2000` mobile devices (configurable via environment variables when self-hosting).
 - **Graphical installer (`.AppImage` / `.run`):** relies on host system `GTK 3 / GTK 4` and `PyGObject` libraries. On minimal distros lacking Python GTK bindings, install the `.deb` or `.rpm` package directly.
 - **Automatic RAM cleanup:** enabled by default (`AutoMemoryCleanupEnabled = true`, every 5 minutes) to keep resident tray memory low; configurable or toggleable under **Settings -> Application**.

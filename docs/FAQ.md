@@ -17,16 +17,17 @@ Respostas rápidas sobre funcionamento offline, resolução de conflitos, recupe
 
 ## 2. O que acontece quando o mesmo arquivo é modificado no PC e no Drive ao mesmo tempo?
 
-O Custódia aplica a política configurada em **Configurações → Em caso de conflito** (`ConflictPolicy`). As opções disponíveis são:
+O Custódia aplica a política configurada em **Configurações -> Em caso de conflito** (`ConflictPolicy`). As 5 opções disponíveis são:
 
 | Política | Comportamento |
 | :--- | :--- |
 | **Manter cópia de conflito** *(padrão)* | Preserva o arquivo local com sufixo `.conflito-<data>` no mesmo diretório, baixa a versão do Drive e registra um aviso (`ConflictRenamed`) nos logs. |
+| **Perguntar antes de sobrescrever** | Abre uma janela comparando tamanho, data e miniaturas do arquivo local e remoto lado a lado para você decidir qual manter (ou manter ambos). |
 | **Mais recente vence** | Compara a data de modificação local com a do Google Drive (`ModifiedTimeUtc`) e mantém a versão mais nova. |
 | **Preferir local** | Envia o arquivo do computador e sobrescreve a versão do Drive. |
 | **Preferir remoto** | Baixa a versão do Google Drive e sobrescreve o arquivo local. |
 
-> **Rede de segurança adicional:** além da política padrão **Manter cópia de conflito**, o Google Drive mantém automaticamente o **Histórico de Versões** dos arquivos (em geral por até 30 dias ou 100 revisões no Drive Web).
+> **Rede de segurança adicional:** além da política padrão **Manter cópia de conflito**, você pode restaurar revisões antigas diretamente no app via **Botão direito -> Histórico de versões** (para arquivos binários) ou no Google Drive Web (por até 30 dias ou 100 revisões).
 
 ---
 
@@ -45,7 +46,7 @@ O Custódia adota exclusão segura por padrão:
 - **Bidirecional (`PC <-> Drive`):** mantém PC e Google Drive espelhados nos dois sentidos. Alterações e exclusões em um lado refletem no outro (sempre via Lixeira).
 - **Backup Unidirecional (`PC -> Drive`):** trata o PC como fonte principal. Arquivos novos ou editados no PC sobem para o Drive, e exclusões feitas no **PC** enviam o item remoto para a **Lixeira do Google Drive** (recuperável por até 30 dias). Por outro lado, o modo **nunca** baixa arquivos novos do Drive nem apaga arquivos do PC caso sejam removidos no Drive.
 
-Veja a tabela comparativa detalhada no guia **[Pastas, Espelho e Backup](sync-guide.md)** e as regras de exclusão padrão em **[Limitações Conhecidas](LIMITATIONS.md)**.
+Veja a tabela comparativa detalhada no **[README principal](../README.md#modos-de-sincronizacao)** e as regras de exclusão padrão em **[Limitações Conhecidas](LIMITATIONS.md)**.
 
 ---
 
@@ -93,3 +94,21 @@ Nenhum arquivo, token ou credencial é enviado para servidores da TundraLab. Par
 
 - Como o motor compara arquivos pelo caminho relativo (`relPath`), mover ou renomear uma pasta com muitos arquivos entre diretórios sincronizados faz o Custódia enviar os caminhos antigos para a **Lixeira** (do Google Drive ou do sistema) e sincronizar os arquivos novamente no novo destino.
 - Exclusões definitivas só acontecem se você abrir a aba **Lixeira** (ou usar o endpoint `DELETE` com `permanent=true`) e confirmar a remoção permanente manualmente.
+
+---
+
+## 10. Como funciona o Drive Virtual (`~/Custódia`) e os emblemas no Nautilus/Dolphin?
+
+Ao ativar o **Drive Virtual** em **Configurações**, o Custódia monta `~/Custódia` sob demanda via FUSE com **Meu Drive**, **Compartilhados comigo** e **Drives compartilhados**, sem ocupar disco antes de você abrir os arquivos. No Nautilus e no Dolphin, também instala emblemas de sincronização e menu de contexto por clique direito (veja [Drive Virtual e Nautilus / Dolphin](VIRTUAL_DRIVE_SHELL.md)).
+
+---
+
+## 11. O acesso pelo celular envia meus arquivos para a nuvem da TundraLab?
+
+**Não.** O app **Custódia Mobile** (Android) se comunica com o Desktop usando criptografia ponta a ponta **AES-256-GCM** após pareamento por QR Code + código de 8 dígitos. A ponte `relay.tundralab.com.br` encaminha apenas comandos criptografados de controle e status, sem jamais armazenar arquivos, fotos ou tokens OAuth (veja [Acesso pelo Celular e Relay](MOBILE_RELAY.md)).
+
+---
+
+## 12. Posso mudar uma pasta sincronizada para outro lugar do disco sem baixar tudo de novo?
+
+**Sim.** Na aba **Pastas de Sincronização**, você pode alterar a pasta local vinculada apontando para o novo diretório sem apagar os arquivos no Google Drive nem refazer o download completo de arquivos que já têm o mesmo conteúdo (MD5).

@@ -121,12 +121,13 @@ The core app runs without external dependencies, but full thumbnail generation a
 
 ---
 
-## 8. Local REST API (`127.0.0.1:5080`) is not responding
+## 8. Local REST API (`127.0.0.1:5080`) does not respond or returns `401`
 
 1. Confirm Custódia is running (the embedded HTTP server starts alongside the application).
-2. Test locally on *loopback*:
+2. Test locally on *loopback* passing the Bearer token (`~/.config/custodia/api-token`):
    ```bash
-   curl -s http://127.0.0.1:5080/api/v1/status
+   API_TOKEN="$(cat ~/.config/custodia/api-token)"
+   curl -s -H "Authorization: Bearer ${API_TOKEN}" http://127.0.0.1:5080/api/v1/status
    ```
 3. Check whether another local process is already occupying port `5080`:
    ```bash
@@ -136,7 +137,37 @@ The core app runs without external dependencies, but full thumbnail generation a
 
 ---
 
-## 9. Collecting technical diagnostics to report a bug
+## 9. Virtual Drive (`~/Custódia`) fails to mount via FUSE
+
+- **Missing `fusermount3`:** install FUSE 3 for your distribution:
+  - Fedora: `sudo dnf install fuse3`
+  - Ubuntu / Pop!_OS / Debian: `sudo apt install fuse3`
+- **Stale mount after abrupt shutdown:** detach safely and re-enable in **Settings**:
+  ```bash
+  fusermount3 -u -z ~/Custódia
+  ```
+
+---
+
+## 10. Custódia emblems or context menu missing in Nautilus / Dolphin
+
+- **GNOME Files (Nautilus):** ensure `python3-nautilus` (`nautilus-python`) is installed and restart the Nautilus background daemon so extensions reload:
+  ```bash
+  nautilus -q
+  ```
+- **KDE Dolphin:** confirm Custódia ServiceMenus are enabled in Dolphin's context menu settings and check integration toggles in Custódia **Settings**.
+
+---
+
+## 11. Android app shows "PC disconnected" or fails pairing
+
+- **Expired QR Code:** pairing sessions expire after **5 minutes** for security; generate a new code on Desktop if it times out before scanning.
+- **PC asleep or closed:** the mobile app stays connected via Relay and resumes automatically once Custódia Desktop is open again.
+- **Android killing background monitoring:** open Settings (gear icon) in the mobile app and tap **Allow background** to exempt Custódia from battery optimization.
+
+---
+
+## 12. Collecting technical diagnostics to report a bug
 
 In Custódia's **About** tab:
 1. Select **Bug / Error** in the support form.

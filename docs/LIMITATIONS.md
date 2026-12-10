@@ -52,8 +52,10 @@ Para evitar envio infinito de arquivos temporários e pastas de build gigantes, 
 
 ---
 
-## 7. Plataforma suportada, instalador gráfico e gerenciador de RAM
+## 7. Plataforma suportada, Android, Relay e gerenciador de RAM
 
-- **Arquitetura suportada:** apenas Linux `x86_64` (sem pacotes para `ARM64`, Windows ou macOS).
+- **Arquitetura Desktop suportada:** apenas Linux `x86_64` (sem pacotes para `ARM64`, Windows ou macOS).
+- **Aplicativo móvel (`Custodia Mobile`):** disponível apenas para **Android 8.0+** (`minSdk 26`), atuando como controle remoto via ponte E2EE (sem sincronizar pastas diretamente para a memória do celular).
+- **Capacidade padrão do Relay (`custodia-relay`):** a imagem Docker configurada em `server/custodia-relay` limita por padrão `MAX_HOSTS=500` PCs e `MAX_CLIENTS=2000` dispositivos móveis simultâneos (ajustável via variáveis de ambiente em implantação própria).
 - **Instalador gráfico (`.AppImage` / `.run`):** utiliza bibliotecas gráficas já presentes no sistema Linux (`GTK 3 / GTK 4` e `PyGObject`). Em distros minimalistas sem ambiente gráfico GTK/Python-GI completo, instale diretamente os pacotes `.deb` ou `.rpm` ou use `install-custodia.sh`.
 - **Otimizador automático de RAM:** ativo por padrão (`AutoMemoryCleanupEnabled = true`, ciclo de 5 minutos) para manter o uso de memória enxuto enquanto o app fica residente na bandeja, podendo ser ajustado ou desativado em **Configurações -> Aplicativo**.
