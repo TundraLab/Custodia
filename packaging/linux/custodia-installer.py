@@ -1765,7 +1765,6 @@ def run_gtk4() -> bool:
                 ("Guia de instalação", GUIDE_URL),
                 ("Solução de problemas", TROUBLESHOOTING_URL),
                 ("Relatar um problema", ISSUES_URL),
-                ("Comunidade", DISCUSSIONS_URL),
             ):
                 btn = Gtk.Button(label=label)
                 btn.add_css_class("footer-link")
@@ -2966,7 +2965,6 @@ def run_gtk3() -> bool:
                 ("Guia de instalação", GUIDE_URL),
                 ("Solução de problemas", TROUBLESHOOTING_URL),
                 ("Relatar um problema", ISSUES_URL),
-                ("Comunidade", DISCUSSIONS_URL),
             ):
                 btn = Gtk.Button(label=label)
                 btn.get_style_context().add_class("footer-link")
