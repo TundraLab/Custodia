@@ -16,8 +16,8 @@ O Custódia permite monitorar e controlar a sincronização do seu computador Li
 
 - **Sem acesso aos arquivos:** o servidor Relay (`server/custodia-relay`) apenas encaminha envelopes criptografados entre o PC e os celulares pareados.
 - **Identidade e chaves locais:**
-  - Cada sessão de pareamento gera um segredo raiz aleatório de 32 bytes e um código de confirmação de **8 dígitos**, com validade de **5 minutos** (`PairingTtl = 5 min`).
-  - Após a confirmação, PC e celular derivam uma chave dedicada por dispositivo usando criptografia autenticada **AES-256-GCM** (nonce de 12 bytes e tag de autenticação de 16 bytes) com janela anti-replay (`ReplayWindow = 10 min`).
+  - Cada sessão de pareamento gera um segredo aleatório exclusivo e um código de confirmação de **8 dígitos**, com validade automática de **5 minutos**.
+  - Após a confirmação, PC e celular derivam uma chave dedicada por dispositivo usando criptografia autenticada **AES-256-GCM** com proteção contra repetição de mensagens (anti-replay de 10 minutos).
   - Os comandos permitidos são estritamente de controle e status: status da conta, lista de pastas, fila de transferências, sincronizar agora, pausar/retomar pasta, alternar conta Google ativa e sincronizar preferência de idioma/tema/cor.
 
 ---

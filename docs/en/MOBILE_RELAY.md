@@ -16,8 +16,8 @@ Custódia lets you monitor and control Linux desktop sync directly from your And
 
 - **Zero file access:** the Relay server (`server/custodia-relay`) strictly forwards encrypted envelopes between paired PCs and mobile devices.
 - **Identity and local keys:**
-  - Each pairing session generates a 32-byte random root secret and an **8-digit verification code**, expiring automatically in **5 minutes** (`PairingTtl = 5 min`).
-  - Once confirmed, desktop and phone derive a per-device key using authenticated **AES-256-GCM** encryption (12-byte nonce, 16-byte authentication tag) with anti-replay enforcement (`ReplayWindow = 10 min`).
+  - Each pairing session generates an exclusive random secret and an **8-digit verification code**, expiring automatically after **5 minutes**.
+  - Once confirmed, desktop and phone derive a per-device key using authenticated **AES-256-GCM** encryption with anti-replay protection (10-minute window).
   - Supported commands are restricted to control and status: account quota/status, folder list, transfer activity, trigger sync, pause/resume folder, switch active Google account, and sync UI language/theme/accent preferences.
 
 ---

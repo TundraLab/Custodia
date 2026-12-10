@@ -8,9 +8,9 @@ Além da sincronização tradicional por pasta, o Custódia integra seu Google D
 
 ## 1. Drive Virtual FUSE (`~/Custódia`)
 
-O `GoogleDriveVirtualFileSystem` monta uma árvore virtual em espaço de usuário via **FUSE (`fusermount3`)**, permitindo abrir pastas e arquivos na nuvem sem baixar o Drive inteiro antecipadamente para o disco.
+O módulo de Drive Virtual monta uma árvore em espaço de usuário via **FUSE (`fusermount3`)**, permitindo abrir pastas e arquivos na nuvem sem baixar o Drive inteiro antecipadamente para o disco.
 
-### Estrutura montada por padrão (`AppPaths.DefaultVirtualDrivePath`)
+### Estrutura montada por padrão (`~/Custódia`)
 
 Ao conectar uma conta e habilitar **Drive Virtual** em **Configurações**, o Custódia monta `~/Custódia` contendo até 3 diretórios principais:
 
@@ -30,7 +30,7 @@ Ao conectar uma conta e habilitar **Drive Virtual** em **Configurações**, o Cu
 
 ## 2. Integração Nativa com Nautilus e KDE Dolphin
 
-O `LinuxFileManagerIntegrationService` registra automaticamente recursos no gerenciador de arquivos do usuário (podendo ser ativados ou desativados individualmente em **Configurações**):
+O serviço de integração com o gerenciador de arquivos registra automaticamente os recursos abaixo no ambiente do usuário (com ativação individual em **Configurações**):
 
 ### Emblemas de status e Bookmarks
 
@@ -52,7 +52,7 @@ O `LinuxFileManagerIntegrationService` registra automaticamente recursos no gere
   - **Pausar / Retomar sincronização** (`--shell-action toggle_pause %F`)
   - **Mostrar no Custódia** (`--shell-action show_in_app %f`)
 
-Para consultas instantâneas de status feitas pela extensão do Nautilus, o Custódia mantém um servidor IPC local de baixa latência (`FileManagerIpcServer`), evitando abrir novos processos a cada diretório aberto; via CLI também existe `--shell-status <caminho>` para diagnóstico direto.
+Para consultas instantâneas de status feitas pela extensão do Nautilus sem abrir novos processos por diretório, o Custódia utiliza comunicação local por socket IPC; via terminal também existe `--shell-status <caminho>` para diagnóstico direto.
 
 ---
 
@@ -61,6 +61,6 @@ Para consultas instantâneas de status feitas pela extensão do Nautilus, o Cust
 | Flag | Finalidade |
 | :--- | :--- |
 | `--minimized` | Inicia o Custódia recolhido na bandeja do sistema (usado no autostart) |
-| `--installer` / `--install` | Abre a janela gráfica de instalação/atualização integrada (`InstallerWindow`) |
+| `--installer` / `--install` | Abre a janela gráfica de instalação/atualização integrada |
 | `--shell-action <acao> <caminhos...>` | Dispara ação de menu de contexto (`sync`, `open_drive`, `copy_link`, `toggle_pause`, `show_in_app`) na instância em execução |
 | `--shell-status <caminho>` | Consulta o status de sincronização de um arquivo ou pasta sincronizada/virtual |

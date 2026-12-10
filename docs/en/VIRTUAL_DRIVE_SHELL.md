@@ -8,9 +8,9 @@ Beyond standard folder sync, Custódia integrates Google Drive directly into you
 
 ## 1. FUSE Virtual Drive (`~/Custódia`)
 
-`GoogleDriveVirtualFileSystem` mounts a userspace virtual filesystem via **FUSE (`fusermount3`)**, letting you browse and open cloud folders without pre-downloading your entire Google Drive.
+The Virtual Drive module mounts a userspace virtual filesystem via **FUSE (`fusermount3`)**, letting you browse and open cloud folders without pre-downloading your entire Google Drive.
 
-### Default Mounted Tree (`AppPaths.DefaultVirtualDrivePath`)
+### Default Mounted Tree (`~/Custódia`)
 
 Once an account is connected and **Virtual Drive** is enabled in **Settings**, Custódia mounts `~/Custódia` with up to 3 top-level branches:
 
@@ -30,7 +30,7 @@ Once an account is connected and **Virtual Drive** is enabled in **Settings**, C
 
 ## 2. Native Nautilus & KDE Dolphin Integration
 
-`LinuxFileManagerIntegrationService` configures file-manager integration in user space (each option can be toggled individually in **Settings**):
+The desktop file-manager integration service configures these features in user space (each option can be toggled individually in **Settings**):
 
 ### Status Emblems and Bookmarks
 
@@ -52,7 +52,7 @@ Once an account is connected and **Virtual Drive** is enabled in **Settings**, C
   - **Pause / Resume sync** (`--shell-action toggle_pause %F`)
   - **Show in Custódia** (`--shell-action show_in_app %f`)
 
-For fast emblem status lookups from Nautilus without spawning processes per folder, Custódia runs a local low-latency IPC server (`FileManagerIpcServer`); `--shell-status <path>` is also supported directly from CLI for diagnostics.
+For fast emblem status lookups from Nautilus without spawning processes per folder, Custódia uses a local IPC socket; `--shell-status <path>` is also available directly from CLI for diagnostics.
 
 ---
 
@@ -61,6 +61,6 @@ For fast emblem status lookups from Nautilus without spawning processes per fold
 | Flag | Purpose |
 | :--- | :--- |
 | `--minimized` | Launches Custódia minimized to the system tray (used for autostart) |
-| `--installer` / `--install` | Opens the built-in graphical update/installer window (`InstallerWindow`) |
+| `--installer` / `--install` | Opens the built-in graphical update/installer window |
 | `--shell-action <action> <paths...>` | Dispatches a file-manager context action (`sync`, `open_drive`, `copy_link`, `toggle_pause`, `show_in_app`) to the active instance |
 | `--shell-status <path>` | Queries the sync status of a synced or virtual drive path |
